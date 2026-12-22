@@ -245,6 +245,29 @@ To use such a lazy string, use the :func:`lazy_gettext` function::
     class MyForm(formlibrary.FormBase):
         success_message = lazy_gettext(u'The form was successfully saved.')
 
+.. rubric:: Lazy translations in HTML
+
+A lazy translation implements ``__html__``, so Jinja treats it as HTML.
+For plain text, pass ``str(label)`` to the template during the request so
+that Jinja's HTML autoescaping applies.
+
+If the message and its translations contain trusted HTML, keep the
+unformatted message lazy.  Inside the request, wrap the translated
+format string in ``Markup`` **before** interpolating plain text::
+
+    from flask_babel import lazy_gettext
+    from markupsafe import Markup
+
+    label = lazy_gettext("Yes")
+    message = lazy_gettext("<em>{name}</em>")
+
+    def render_message(name):
+        return Markup(str(message)).format(name=name)
+
+For example, with the original English message, ``render_message("A & B")``
+returns ``<em>A &amp; B</em>``.  Wrapping the result of ``.format()`` instead
+would mark the inserted name as trusted HTML too.
+
 So how does Flask-Babel find the translations?  Well first you have to
 create some.  Here is how you do it:
 
