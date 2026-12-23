@@ -53,11 +53,13 @@ def test_lazy_gettext():
     with app.test_request_context():
         assert str(yes) == "Ja"
         assert yes.__html__() == "Ja"
+        assert f"{yes:>5}" == "   Ja"
 
     get_babel(app).default_locale = "en_US"
     with app.test_request_context():
         assert str(yes) == "Yes"
         assert yes.__html__() == "Yes"
+        assert f"{yes:>5}" == "  Yes"
 
 
 def test_lazy_ngettext():
