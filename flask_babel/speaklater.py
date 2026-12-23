@@ -20,6 +20,9 @@ class LazyString(object):
     def __str__(self):
         return str(self._func(*self._args, **self._kwargs))
 
+    def __format__(self, format_spec):
+        return format(str(self), format_spec)
+
     def __len__(self):
         return len(str(self))
 
