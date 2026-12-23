@@ -7,6 +7,9 @@ Unreleased
 - Accept Unix timestamps in format_date and the dateformat template filter. (#203)
 - Add `decimal_quantization` and `group_separator` options to the number
   formatting functions and their template filters. (#244)
+- Fix `LazyString.__rmod__` concatenating instead of applying percent
+  formatting. (#234)
+- Support format specifications on lazy strings, such as `f"{lazy:>5}"`. (#254)
 - Dropped support for end-of-life Python 3.8.
 
 v3.1.0
