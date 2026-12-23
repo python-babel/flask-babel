@@ -7,6 +7,7 @@ Unreleased
 - Accept Unix timestamps in format_date and the dateformat template filter. (#203)
 - Add `decimal_quantization` and `group_separator` options to the number
   formatting functions and their template filters. (#244)
+- Dropped support for end-of-life Python 3.8.
 
 v3.1.0
 ------
