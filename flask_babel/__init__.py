@@ -512,13 +512,18 @@ def format_decimal(
         format=format,
         locale=locale,
         decimal_quantization=decimal_quantization,
-        group_separator=group_separator
+        group_separator=group_separator,
     )
 
 
 def format_currency(
-    number, currency, format=None, currency_digits=True,
-    format_type="standard", decimal_quantization=True, group_separator=True
+    number,
+    currency,
+    format=None,
+    currency_digits=True,
+    format_type="standard",
+    decimal_quantization=True,
+    group_separator=True,
 ) -> str:
     """Return the given number formatted for the locale in the request.
 
@@ -545,7 +550,7 @@ def format_currency(
         currency_digits=currency_digits,
         format_type=format_type,
         decimal_quantization=decimal_quantization,
-        group_separator=group_separator
+        group_separator=group_separator,
     )
 
 
@@ -569,7 +574,7 @@ def format_percent(
         format=format,
         locale=locale,
         decimal_quantization=decimal_quantization,
-        group_separator=group_separator
+        group_separator=group_separator,
     )
 
 
@@ -585,10 +590,7 @@ def format_scientific(number, format=None, decimal_quantization=True) -> str:
     """
     locale = get_locale()
     return numbers.format_scientific(
-        number,
-        format=format,
-        locale=locale,
-        decimal_quantization=decimal_quantization
+        number, format=format, locale=locale, decimal_quantization=decimal_quantization
     )
 
 
