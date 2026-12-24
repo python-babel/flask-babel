@@ -23,6 +23,22 @@ v5.0.0
 - Dropped support for end-of-life Python 3.8, 3.9 and 3.10. Python 3.11 or
   greater is now required.
 
+v4.1.0
+------
+
+This version was tagged but never published to PyPI. Its changes are first
+available in v5.0.0.
+
+- Fix plurals not being translated when using multiple domains, if a locale
+  only exists in some of them. (#241)
+
+v4.0.0
+------
+
+- Dropped support for end-of-life Python 3.7, added tests for PyPy 3.9.
+- Replace the deprecated `locked_cached_property` decorator with
+  `cached_property`. (#230)
+
 v3.1.0
 ------
 
