@@ -1,51 +1,58 @@
-[tool.poetry]
+[project]
 name = "flask-babel"
 version = "4.1.0"
 description = "Adds i18n/l10n support for Flask applications."
-authors = ["Armin Ronacher"]
-maintainers = ["Tyler Kennedy <tk@tkte.ch>"]
-license = "BSD-3-Clause"
 readme = "README.md"
-repository = "https://github.com/python-babel/flask-babel"
-documentation = "https://python-babel.github.io/flask-babel/"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+authors = [{ name = "Armin Ronacher" }]
+maintainers = [{ name = "Tyler Kennedy", email = "tk@tkte.ch" }]
+requires-python = ">=3.11"
 classifiers = [
-    'Development Status :: 5 - Production/Stable',
-    'Environment :: Web Environment',
-    'Intended Audience :: Developers',
-    'License :: OSI Approved :: BSD License',
-    'Operating System :: OS Independent',
-    'Programming Language :: Python :: 3.9',
-    'Programming Language :: Python :: 3.10',
-    'Programming Language :: Python :: 3.11',
-    'Programming Language :: Python :: Implementation :: CPython',
-    'Programming Language :: Python :: Implementation :: PyPy',
-    'Topic :: Internet :: WWW/HTTP :: Dynamic Content',
-    'Topic :: Software Development :: Libraries :: Python Modules'
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Python :: Implementation :: PyPy",
+    "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
+    "Topic :: Software Development :: Libraries :: Python Modules",
 ]
-include = [
-    { path = "CHANGELOG", format = "sdist" },
-    { path = "README.md", format = "sdist" },
-    { path = "LICENSE", format = "sdist" },
+dependencies = [
+    "pytz>=2022.7",
+    "Flask>=2.0",
+    "Babel>=2.12",
+    "Jinja2>=3.1",
 ]
 
-[tool.poetry.dependencies]
-python = "^3.9"
-pytz = ">=2022.7"
-Flask = ">=2.0"
-Babel = ">=2.12"
-Jinja2 = ">=3.1"
+[project.urls]
+Repository = "https://github.com/python-babel/flask-babel"
+Documentation = "https://python-babel.github.io/flask-babel/"
 
-[tool.poetry.group.dev.dependencies]
-black = "^24.4.2"
-pytest = "^7.2.0"
-pytest-mock = "^3.10.0"
-bumpversion = "^0.6.0"
-ghp-import = "^2.1.0"
-Sphinx = "^5.3.0"
-coverage = "^6.4.4"
-pytest-cov = "^3.0.0"
-furo = "^2022.12.7"
+[dependency-groups]
+dev = [
+    "black>=24.4.2,<25",
+    "pytest>=8",
+    "pytest-mock>=3.10",
+    "pytest-cov>=5",
+    "sphinx>=7",
+    "furo>=2024.1.29",
+    "bumpversion>=0.6.0",
+]
 
 [build-system]
-requires = ["poetry-core>=1.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/flask_babel",
+    "/CHANGELOG",
+    "/README.md",
+    "/LICENSE",
+]

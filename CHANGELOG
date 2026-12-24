@@ -1,5 +1,5 @@
-Unreleased
-----------
+v5.0.0
+------
 
 - Accept hyphen-separated locale names returned by locale selectors. (#243)
 - Correct past and future directions for datetime values in
@@ -10,7 +10,8 @@ Unreleased
 - Fix `LazyString.__rmod__` concatenating instead of applying percent
   formatting. (#234)
 - Support format specifications on lazy strings, such as `f"{lazy:>5}"`. (#254)
-- Dropped support for end-of-life Python 3.8.
+- Dropped support for end-of-life Python 3.8, 3.9 and 3.10. Python 3.11 or
+  greater is now required.
 
 v3.1.0
 ------
