@@ -5,6 +5,9 @@ v5.0.0
 - Correct past and future directions for datetime values in
   `format_timedelta(..., add_direction=True)` and the `timedeltaformat` filter.
 - Accept Unix timestamps in format_date and the dateformat template filter. (#203)
+- Accept timezone-aware datetimes in `format_timedelta` and the
+  `timedeltaformat` filter, which previously raised a `TypeError`. Naive
+  datetimes are still taken to be in UTC. (#233)
 - Add `decimal_quantization` and `group_separator` options to the number
   formatting functions and their template filters. (#244)
 - Fix `LazyString.__rmod__` concatenating instead of applying percent

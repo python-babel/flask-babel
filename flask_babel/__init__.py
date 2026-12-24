@@ -470,6 +470,9 @@ def format_timedelta(
 ):
     """Format the time between now and the given date or the given timedelta.
 
+    Dates may be naive or timezone-aware.  Naive dates are taken to be in
+    UTC.
+
     With ``add_direction=True``, future dates and positive timedeltas use
     wording such as "in 1 hour"; past dates and negative timedeltas use
     "1 hour ago".
@@ -478,7 +481,9 @@ def format_timedelta(
     named `timedeltaformat`.
     """
     if isinstance(datetime_or_timedelta, datetime):
-        datetime_or_timedelta = datetime_or_timedelta - datetime.utcnow()
+        if datetime_or_timedelta.utcoffset() is None:
+            datetime_or_timedelta = datetime_or_timedelta.replace(tzinfo=UTC)
+        datetime_or_timedelta = datetime_or_timedelta - datetime.now(UTC)
     return dates.format_timedelta(
         datetime_or_timedelta,
         granularity,

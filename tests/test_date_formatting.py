@@ -1,4 +1,6 @@
-from datetime import datetime, timedelta
+import warnings
+from datetime import datetime, timedelta, timezone, UTC
+from zoneinfo import ZoneInfo
 
 import flask
 import pytest
@@ -7,20 +9,30 @@ import flask_babel as babel
 from flask_babel import get_babel
 
 
-@pytest.mark.parametrize("hours, expected", [(-1, "1 hour ago"), (1, "in 1 hour")])
-@pytest.mark.parametrize("use_datetime", [True, False])
-def test_timedelta_direction(monkeypatch, hours, expected, use_datetime):
+@pytest.fixture
+def fixed_datetime(monkeypatch):
+    """
+    Freeze the current time, as seen by Flask-Babel, at 12:00 UTC on
+    2026-01-01. Returns the datetime class to build test values with.
+    """
+
     class FixedDatetime(datetime):
         @classmethod
-        def utcnow(cls):
-            return cls(2026, 1, 1, 12)
+        def now(cls, tz=None):
+            return cls(2026, 1, 1, 12, tzinfo=UTC).astimezone(tz)
 
     monkeypatch.setattr(babel, "datetime", FixedDatetime)
+    return FixedDatetime
+
+
+@pytest.mark.parametrize("hours, expected", [(-1, "1 hour ago"), (1, "in 1 hour")])
+@pytest.mark.parametrize("use_datetime", [True, False])
+def test_timedelta_direction(fixed_datetime, hours, expected, use_datetime):
     app = flask.Flask(__name__)
     babel.Babel(app)
     value = timedelta(hours=hours)
     if use_datetime:
-        value = FixedDatetime.utcnow() + value
+        value = fixed_datetime(2026, 1, 1, 12 + hours)
 
     with app.test_request_context():
         assert babel.format_timedelta(value, add_direction=True) == expected
@@ -31,6 +43,55 @@ def test_timedelta_direction(monkeypatch, hours, expected, use_datetime):
             == expected
         )
         assert babel.format_timedelta(value) == "1 hour"
+
+
+@pytest.mark.parametrize(
+    "hour, minute, tzinfo",
+    [
+        (11, 0, None),
+        (11, 0, UTC),
+        (20, 0, ZoneInfo("Asia/Tokyo")),
+        (3, 0, ZoneInfo("America/Los_Angeles")),
+        (16, 30, timezone(timedelta(hours=5, minutes=30))),
+    ],
+    ids=["naive", "UTC", "Asia/Tokyo", "America/Los_Angeles", "+05:30"],
+)
+def test_timedelta_from_aware_datetime(fixed_datetime, hour, minute, tzinfo):
+    """
+    Ensure timezone-aware datetimes are compared with the current time as
+    the same instant, whichever timezone they are in, and that naive
+    datetimes are taken to be in UTC rather than the user's timezone.
+    """
+    app = flask.Flask(__name__)
+    babel.Babel(app, default_timezone="Asia/Tokyo")
+    an_hour_ago = fixed_datetime(2026, 1, 1, hour, minute, tzinfo=tzinfo)
+
+    with app.test_request_context():
+        assert babel.format_timedelta(an_hour_ago) == "1 hour"
+        assert babel.format_timedelta(an_hour_ago, add_direction=True) == "1 hour ago"
+        assert (
+            flask.render_template_string(
+                "{{ value|timedeltaformat(add_direction=True) }}", value=an_hour_ago
+            )
+            == "1 hour ago"
+        )
+
+
+@pytest.mark.parametrize("aware", [True, False])
+def test_timedelta_from_current_time(aware):
+    """
+    Ensure datetimes are compared with the real current time, without
+    raising any warnings.
+    """
+    app = flask.Flask(__name__)
+    babel.Babel(app)
+    an_hour_ago = datetime.now(UTC) - timedelta(hours=1)
+    if not aware:
+        an_hour_ago = an_hour_ago.replace(tzinfo=None)
+
+    with app.test_request_context(), warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert babel.format_timedelta(an_hour_ago, add_direction=True) == "1 hour ago"
 
 
 def test_basics():
