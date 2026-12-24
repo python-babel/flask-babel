@@ -24,10 +24,10 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "pytz>=2022.7",
     "Flask>=2.0",
     "Babel>=2.12",
     "Jinja2>=3.1",
+    "tzdata; sys_platform == 'win32'",
 ]
 
 [project.urls]

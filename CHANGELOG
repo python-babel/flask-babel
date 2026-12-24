@@ -10,6 +10,15 @@ v5.0.0
 - Fix `LazyString.__rmod__` concatenating instead of applying percent
   formatting. (#234)
 - Support format specifications on lazy strings, such as `f"{lazy:>5}"`. (#254)
+- Timezones now use the standard library's `zoneinfo` instead of `pytz`, which
+  is no longer a dependency. `get_timezone()` and `Babel.default_timezone`
+  return `zoneinfo.ZoneInfo` objects. Timezone selectors may return a timezone
+  name or any `tzinfo` object, including `pytz` timezones. `tzdata` is
+  installed automatically on Windows; other systems without a timezone
+  database need to install it themselves. (#240)
+- `to_utc()` resolves ambiguous local times, such as the repeated hour when
+  clocks go back, using the `fold` attribute of the datetime. Previously the
+  later of the two was always used.
 - Dropped support for end-of-life Python 3.8, 3.9 and 3.10. Python 3.11 or
   greater is now required.
 

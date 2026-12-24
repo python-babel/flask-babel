@@ -11,14 +11,14 @@
 import os
 from dataclasses import dataclass
 from types import SimpleNamespace
-from datetime import datetime
+from datetime import datetime, tzinfo, UTC
 from contextlib import contextmanager
 from typing import List, Callable, Optional, Union
+from zoneinfo import ZoneInfo
 
 from babel.support import Translations, NullTranslations
 from flask import current_app, g
 from babel import dates, numbers, support, Locale
-from pytz import timezone, UTC
 from werkzeug.datastructures import ImmutableDict
 from werkzeug.utils import cached_property
 
@@ -206,11 +206,11 @@ class Babel:
         return Locale.parse(get_babel().default_locale)
 
     @property
-    def default_timezone(self) -> timezone:
+    def default_timezone(self) -> ZoneInfo:
         """The default timezone from the configuration as an instance of a
-        `pytz.timezone` object.
+        :class:`zoneinfo.ZoneInfo` object.
         """
-        return timezone(get_babel().default_timezone)
+        return ZoneInfo(get_babel().default_timezone)
 
     @property
     def domain(self) -> str:
@@ -268,24 +268,29 @@ def get_locale() -> Optional[Locale]:
     return locale
 
 
-def get_timezone() -> Optional[timezone]:
+def get_timezone() -> Optional[tzinfo]:
     """Returns the timezone that should be used for this request as
-    a `pytz.timezone` object.  This returns `None` if used outside a request.
+    a :class:`zoneinfo.ZoneInfo` object.  If the timezone selector returns
+    a :class:`datetime.tzinfo` object instead of a timezone name, that
+    object is returned as-is.  This returns `None` if used outside a request.
+
+    .. versionchanged:: 5.0
+        Returns :class:`zoneinfo.ZoneInfo` objects instead of pytz timezones.
     """
     ctx = _get_current_context()
-    tzinfo = getattr(ctx, "babel_tzinfo", None)
-    if tzinfo is None:
+    tz = getattr(ctx, "babel_tzinfo", None)
+    if tz is None:
         babel = get_babel()
         if babel.timezone_selector is None:
-            tzinfo = babel.instance.default_timezone
+            tz = babel.instance.default_timezone
         else:
             rv = babel.timezone_selector()
             if rv is None:
-                tzinfo = babel.instance.default_timezone
+                tz = babel.instance.default_timezone
             else:
-                tzinfo = timezone(rv) if isinstance(rv, str) else rv
-        ctx.babel_tzinfo = tzinfo
-    return tzinfo
+                tz = ZoneInfo(rv) if isinstance(rv, str) else rv
+        ctx.babel_tzinfo = tz
+    return tz
 
 
 def refresh():
@@ -368,8 +373,7 @@ def to_user_timezone(datetime):
     """
     if datetime.tzinfo is None:
         datetime = datetime.replace(tzinfo=UTC)
-    tzinfo = get_timezone()
-    return tzinfo.normalize(datetime.astimezone(tzinfo))
+    return datetime.astimezone(get_timezone())
 
 
 def to_utc(datetime):
@@ -377,8 +381,20 @@ def to_utc(datetime):
     opposite operation to :func:`to_user_timezone`.
     """
     if datetime.tzinfo is None:
-        datetime = get_timezone().localize(datetime)
+        datetime = _localize(get_timezone(), datetime)
     return datetime.astimezone(UTC).replace(tzinfo=None)
+
+
+def _localize(tz, naive):
+    """Attach a timezone to a naive datetime.
+
+    A timezone selector may still return a pytz timezone, which only gives
+    the correct UTC offset when attached with its ``localize()`` method.
+    """
+    localize = getattr(tz, "localize", None)
+    if localize is not None:
+        return localize(naive)
+    return naive.replace(tzinfo=tz)
 
 
 def format_datetime(datetime=None, format=None, rebase=True):
