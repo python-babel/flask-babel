@@ -19,6 +19,7 @@ v5.0.0
 - `to_utc()` resolves ambiguous local times, such as the repeated hour when
   clocks go back, using the `fold` attribute of the datetime. Previously the
   later of the two was always used.
+- Flask 3.0 or greater is now required.
 - Dropped support for end-of-life Python 3.8, 3.9 and 3.10. Python 3.11 or
   greater is now required.
 

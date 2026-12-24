@@ -24,7 +24,7 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
 dependencies = [
-    "Flask>=2.0",
+    "Flask>=3.0",
     "Babel>=2.12",
     "Jinja2>=3.1",
     "tzdata; sys_platform == 'win32'",
