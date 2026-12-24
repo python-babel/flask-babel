@@ -1,6 +1,8 @@
 from threading import Semaphore, Thread
 
 import flask
+import pytest
+from babel import Locale, UnknownLocaleError
 
 import flask_babel as babel
 
@@ -71,3 +73,37 @@ def test_refresh_during_force_locale():
             assert str(babel.get_locale()) == "en_US"
             babel.refresh()
             assert str(babel.get_locale()) == "en_US"
+
+
+@pytest.mark.parametrize(
+    "forced, expected",
+    [
+        ("en-US", "en_US"),
+        ("zh-Hant-TW", "zh_Hant_TW"),
+        ("en_US", "en_US"),
+        (Locale("en", territory="US"), "en_US"),
+    ],
+)
+def test_force_locale_names(forced, expected):
+    app = flask.Flask(__name__)
+    babel.Babel(app, locale_selector=lambda: "de_DE")
+
+    with app.test_request_context():
+        with babel.force_locale(forced):
+            assert str(babel.get_locale()) == expected
+        assert str(babel.get_locale()) == "de_DE"
+
+
+@pytest.mark.parametrize(
+    "forced, error",
+    [("en--US", ValueError), ("zz-ZZ", UnknownLocaleError)],
+)
+def test_force_invalid_locale(forced, error):
+    app = flask.Flask(__name__)
+    babel.Babel(app, locale_selector=lambda: "de_DE")
+
+    with app.test_request_context():
+        with pytest.raises(error):
+            with babel.force_locale(forced):
+                pass
+        assert str(babel.get_locale()) == "de_DE"

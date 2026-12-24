@@ -203,7 +203,7 @@ class Babel:
         """The default locale from the configuration as an instance of a
         `babel.Locale` object.
         """
-        return Locale.parse(get_babel().default_locale)
+        return _parse_locale(get_babel().default_locale)
 
     @property
     def default_timezone(self) -> ZoneInfo:
@@ -259,13 +259,21 @@ def get_locale() -> Optional[Locale]:
             if rv is None:
                 locale = babel.instance.default_locale
             else:
-                try:
-                    locale = Locale.parse(rv)
-                except ValueError:
-                    locale = Locale.parse(rv, sep="-")
+                locale = _parse_locale(rv)
         ctx.babel_locale = locale
 
     return locale
+
+
+def _parse_locale(locale: Union[str, Locale]) -> Locale:
+    """Parse a locale name, with its components separated by either
+    underscores (``pt_BR``) or hyphens (``pt-BR``).  `babel.Locale` objects
+    are returned as-is.
+    """
+    try:
+        return Locale.parse(locale)
+    except ValueError:
+        return Locale.parse(locale, sep="-")
 
 
 def get_timezone() -> Optional[tzinfo]:
@@ -327,7 +335,7 @@ def force_locale(locale):
         with force_locale('en_US'):
             send_email(gettext('Hello!'), ...)
 
-    :param locale: The locale to temporary switch to (ex: 'en_US').
+    :param locale: The locale to temporary switch to (ex: 'en_US' or 'en-US').
     """
     ctx = _get_current_context()
     if ctx is None:
@@ -339,7 +347,7 @@ def force_locale(locale):
         orig_attrs[key] = getattr(ctx, key, None)
 
     try:
-        ctx.babel_locale = Locale.parse(locale)
+        ctx.babel_locale = _parse_locale(locale)
         ctx.forced_babel_locale = ctx.babel_locale
         ctx.babel_translations = None
         yield

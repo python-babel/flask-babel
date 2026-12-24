@@ -75,8 +75,9 @@ need to switch the language between a request, you can :func:`refresh` the
 cache.
 
 The locale selector may return a Babel ``Locale`` object or a locale name.
-Locale names may use underscores (``pt_BR``) or hyphens (``pt-BR``) to
-separate their components.
+Locale names, here as well as in ``BABEL_DEFAULT_LOCALE`` and
+:func:`force_locale`, may use underscores (``pt_BR``) or hyphens (``pt-BR``)
+to separate their components.
 
 Example selector functions::
 
