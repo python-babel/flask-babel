@@ -17,12 +17,12 @@ def test_shared_babel_keeps_application_catalogs_separate(
     extension = babel.Babel()
     apps: list[flask.Flask] = []
     for index in range(2):
-        domain = "messages" if same_domain else "domain%d" % index
+        domain = "messages" if same_domain else f"domain{index}"
         directory = tmp_path / str(index) / "de" / "LC_MESSAGES"
         directory.mkdir(parents=True)
         catalog = Catalog(locale="de")
-        catalog.add("Hello", "App %d" % index)
-        catalog.add(("one item", "many items"), ("one %d" % index, "many %d" % index))
+        catalog.add("Hello", f"App {index}")
+        catalog.add(("one item", "many items"), (f"one {index}", f"many {index}"))
         with (directory / (domain + ".mo")).open("wb") as output:
             write_mo(output, catalog)
         app = flask.Flask(__name__)
@@ -49,9 +49,10 @@ def test_shared_babel_keeps_application_catalogs_separate(
     order = [1, 0] if reverse_requests else [0, 1]
     domains: dict[int, babel.Domain] = {}
     for index in order + order:
-        assert apps[index].test_client().get("/").get_data(
-            as_text=True
-        ) == "App %d / many %d" % (index, index)
+        assert (
+            apps[index].test_client().get("/").get_data(as_text=True)
+            == f"App {index} / many {index}"
+        )
         with apps[index].app_context():
             current = extension.domain_instance
             if index in domains:

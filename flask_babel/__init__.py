@@ -1,11 +1,11 @@
 """
-    flask_babel
-    ~~~~~~~~~~~
+flask_babel
+~~~~~~~~~~~
 
-    Implements i18n/l10n support for Flask applications based on Babel.
+Implements i18n/l10n support for Flask applications based on Babel.
 
-    :copyright: (c) 2013 by Armin Ronacher, Daniel Neuhäuser.
-    :license: BSD, see LICENSE for more details.
+:copyright: (c) 2013 by Armin Ronacher, Daniel Neuhäuser.
+:license: BSD, see LICENSE for more details.
 """
 
 import os
@@ -24,7 +24,6 @@ from werkzeug.datastructures import ImmutableDict
 from werkzeug.utils import cached_property
 
 from flask_babel.speaklater import LazyString
-
 
 _LocaleSelector = Callable[[], str | Locale | None]
 _TimezoneSelector = Callable[[], str | tzinfo | None]
@@ -444,7 +443,7 @@ def _get_format(key: str, format: str | None) -> str | None:
     if format is None:
         format = formats[key]
     if format in ("short", "medium", "full", "long"):
-        rv = formats["%s.%s" % (key, format)]
+        rv = formats[f"{key!s}.{format!s}"]
         if rv is not None:
             format = rv
     return format
@@ -726,7 +725,7 @@ def format_scientific(
     )
 
 
-class Domain(object):
+class Domain:
     """Load translations from one or more directories.
 
     By default, each directory uses the ``messages`` domain. To specify
@@ -755,7 +754,7 @@ class Domain(object):
         self.cache: _TranslationsCache = {}
 
     def __repr__(self) -> str:
-        return "<Domain({!r}, {!r})>".format(self._translation_directories, self.domain)
+        return f"<Domain({self._translation_directories!r}, {self.domain!r})>"
 
     @property
     def translation_directories(self) -> Iterable[str]:
@@ -790,7 +789,6 @@ class Domain(object):
             translations = support.Translations()
 
             for index, dirname in enumerate(self.translation_directories):
-
                 domain = self.domain[0] if len(self.domain) == 1 else self.domain[index]
 
                 catalog = support.Translations.load(dirname, [locale], domain)
@@ -920,7 +918,7 @@ def _get_current_context() -> _BabelContext | None:
     if not hasattr(g, "_flask_babel"):
         g._flask_babel = _BabelContext()
 
-    return g._flask_babel  # noqa
+    return g._flask_babel
 
 
 def get_domain() -> Domain:

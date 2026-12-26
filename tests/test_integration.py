@@ -29,9 +29,7 @@ def test_multiple_directories():
 
     app.config.update(
         {
-            "BABEL_TRANSLATION_DIRECTORIES": ";".join(
-                ("translations", "renamed_translations")
-            ),
+            "BABEL_TRANSLATION_DIRECTORIES": "translations;renamed_translations",
             "BABEL_DEFAULT_LOCALE": "de_DE",
         }
     )
@@ -60,19 +58,9 @@ def test_multiple_directories_multiple_domains():
 
     app.config.update(
         {
-            "BABEL_TRANSLATION_DIRECTORIES": ";".join(
-                (
-                    "renamed_translations",
-                    "translations_different_domain",
-                )
-            ),
+            "BABEL_TRANSLATION_DIRECTORIES": "renamed_translations;translations_different_domain",
             "BABEL_DEFAULT_LOCALE": "de_DE",
-            "BABEL_DOMAIN": ";".join(
-                (
-                    "messages",
-                    "myapp",
-                )
-            ),
+            "BABEL_DOMAIN": "messages;myapp",
         }
     )
 
@@ -100,9 +88,7 @@ def test_multiple_directories_different_domain():
 
     app.config.update(
         {
-            "BABEL_TRANSLATION_DIRECTORIES": ";".join(
-                ("translations_different_domain", "renamed_translations")
-            ),
+            "BABEL_TRANSLATION_DIRECTORIES": "translations_different_domain;renamed_translations",
             "BABEL_DEFAULT_LOCALE": "de_DE",
             "BABEL_DOMAIN": "myapp",
         }
@@ -154,7 +140,8 @@ def test_lazy_old_style_formatting():
     assert lazy_string % {"name": "test"} == "Hello test"
 
     lazy_string = lazy_gettext("test")
-    assert "Hello %s" % lazy_string == "Hello test"
+    template = "Hello %s"
+    assert template % lazy_string == "Hello test"
 
 
 def test_lazy_translations_in_html():

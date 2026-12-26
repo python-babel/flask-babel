@@ -2,7 +2,7 @@ from collections.abc import Callable, Iterator
 from typing import Any, SupportsIndex
 
 
-class LazyString(object):
+class LazyString:
     def __init__(
         self, func: Callable[..., object], *args: object, **kwargs: object
     ) -> None:
@@ -21,7 +21,7 @@ class LazyString(object):
         raise AttributeError(attr)
 
     def __repr__(self) -> str:
-        return "l'{0}'".format(str(self))
+        return f"l'{self!s}'"
 
     def __str__(self) -> str:
         return str(self._func(*self._args, **self._kwargs))

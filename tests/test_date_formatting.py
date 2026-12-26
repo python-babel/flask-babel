@@ -1,6 +1,6 @@
 import datetime as dt
 import warnings
-from datetime import datetime, timedelta, timezone, UTC
+from datetime import UTC, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import flask
@@ -142,7 +142,7 @@ def test_custom_formats():
 
 def test_custom_locale_selector():
     app = flask.Flask(__name__)
-    b = babel.Babel(app)
+    babel.Babel(app)
     d = datetime(2010, 4, 12, 13, 46)
 
     the_timezone = "UTC"
