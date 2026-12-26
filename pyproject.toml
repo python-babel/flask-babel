@@ -1,6 +1,6 @@
 [project]
 name = "flask-babel"
-version = "4.1.0"
+version = "5.0.0"
 description = "Adds i18n/l10n support for Flask applications."
 readme = "README.md"
 license = "BSD-3-Clause"
