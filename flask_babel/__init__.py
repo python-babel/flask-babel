@@ -9,42 +9,69 @@
 """
 
 import os
-from dataclasses import dataclass
-from datetime import datetime, tzinfo, UTC
+from collections.abc import Callable, Generator, Iterable, Iterator, MutableMapping
 from contextlib import contextmanager
-from typing import List, Callable, Literal, Optional, Union
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
+from decimal import Decimal
+from typing import Any, Literal, Protocol, cast
 from zoneinfo import ZoneInfo
 
-from babel.support import Translations, NullTranslations
-from flask import current_app, g
-from babel import dates, numbers, support, Locale
+from babel import Locale, dates, numbers, support
+from babel.support import NullTranslations, Translations
+from flask import Flask, current_app, g
 from werkzeug.datastructures import ImmutableDict
 from werkzeug.utils import cached_property
 
 from flask_babel.speaklater import LazyString
 
 
+_LocaleSelector = Callable[[], str | Locale | None]
+_TimezoneSelector = Callable[[], str | tzinfo | None]
+_Number = float | Decimal | str
+_Instant = date | time | float
+_NumberFormat = str | numbers.NumberPattern
+_DateFormats = MutableMapping[str, str | None]
+_TranslationsCache = MutableMapping[tuple[str, str], Translations]
+
+
+class _I18nEnvironment(Protocol):
+    """Jinja adds install_gettext_callables dynamically through its i18n extension."""
+
+    filters: MutableMapping[str, Callable[..., object]]
+
+    def install_gettext_callables(
+        self,
+        *,
+        gettext: Callable[[str], str],
+        ngettext: Callable[[str, str, int], str],
+        newstyle: bool,
+        pgettext: Callable[[str, str], str],
+        npgettext: Callable[[str, str, str, int], str],
+    ) -> None: ...
+
+
 @dataclass
 class BabelConfiguration:
     """Application-specific configuration for Babel."""
 
-    default_locale: str
+    default_locale: str | Locale
     default_timezone: str
     default_domain: str
-    default_directories: List[str]
-    translation_directories: List[str]
+    default_directories: list[str]
+    translation_directories: list[str]
 
     instance: "Babel"
 
-    locale_selector: Optional[Callable] = None
-    timezone_selector: Optional[Callable] = None
+    locale_selector: _LocaleSelector | None = None
+    timezone_selector: _TimezoneSelector | None = None
 
     @cached_property
-    def domain_instance(self):
+    def domain_instance(self) -> "Domain":
         return Domain(domain=self.default_domain)
 
 
-def get_babel(app=None) -> "BabelConfiguration":
+def get_babel(app: Flask | None = None) -> "BabelConfiguration":
     app = app or current_app
     if not hasattr(app, "extensions"):
         app.extensions = {}
@@ -87,19 +114,19 @@ class Babel:
 
     def __init__(
         self,
-        app=None,
-        date_formats=None,
-        configure_jinja=True,
-        default_locale=None,
-        default_domain=None,
-        default_translation_directories=None,
-        default_timezone=None,
-        locale_selector=None,
-        timezone_selector=None,
-    ):
+        app: Flask | None = None,
+        date_formats: _DateFormats | None = None,
+        configure_jinja: bool = True,
+        default_locale: str | Locale | None = None,
+        default_domain: str | None = None,
+        default_translation_directories: str | None = None,
+        default_timezone: str | None = None,
+        locale_selector: _LocaleSelector | None = None,
+        timezone_selector: _TimezoneSelector | None = None,
+    ) -> None:
         self._configure_jinja = configure_jinja
-        self.date_formats = date_formats
-        self._options = {
+        self.date_formats: _DateFormats | None = date_formats
+        self._options: dict[str, Any] = {
             "default_locale": default_locale,
             "default_domain": default_domain,
             "default_translation_directories": default_translation_directories,
@@ -117,14 +144,14 @@ class Babel:
 
     def init_app(
         self,
-        app,
-        default_locale=None,
-        default_domain=None,
-        default_translation_directories=None,
-        default_timezone=None,
-        locale_selector=None,
-        timezone_selector=None,
-    ):
+        app: Flask,
+        default_locale: str | Locale | None = None,
+        default_domain: str | None = None,
+        default_translation_directories: str | None = None,
+        default_timezone: str | None = None,
+        locale_selector: _LocaleSelector | None = None,
+        timezone_selector: _TimezoneSelector | None = None,
+    ) -> None:
         """Configure Babel for one application.
 
         A value of ``None`` inherits the constructor default. Flask
@@ -149,7 +176,7 @@ class Babel:
         if not hasattr(app, "extensions"):
             app.extensions = {}
 
-        def option(name, value, default=None):
+        def option(name: str, value: Any, default: Any = None) -> Any:
             if value is None:
                 value = self._options[name]
             return default if value is None else value
@@ -195,7 +222,8 @@ class Babel:
             self.date_formats = self.default_date_formats.copy()
 
         if self._configure_jinja:
-            app.jinja_env.filters.update(
+            env = cast(_I18nEnvironment, app.jinja_env)
+            env.filters.update(
                 datetimeformat=format_datetime,
                 dateformat=format_date,
                 timeformat=format_time,
@@ -207,7 +235,7 @@ class Babel:
                 scientificformat=format_scientific,
             )
             app.jinja_env.add_extension("jinja2.ext.i18n")
-            app.jinja_env.install_gettext_callables(
+            env.install_gettext_callables(
                 gettext=lambda s: get_translations().ugettext(s),
                 ngettext=lambda s, p, n: get_translations().ungettext(s, p, n),
                 newstyle=True,
@@ -215,7 +243,7 @@ class Babel:
                 npgettext=lambda c, s, p, n: get_translations().unpgettext(c, s, p, n),
             )
 
-    def list_translations(self):
+    def list_translations(self) -> list[Locale]:
         """Returns a list of all the locales translations exist for. The list
         returned will be filled with actual locale objects and not just strings.
 
@@ -226,7 +254,7 @@ class Babel:
 
         .. versionadded:: 0.6
         """
-        result = []
+        result: list[Locale] = []
 
         for dirname in get_babel().translation_directories:
             if not os.path.isdir(dirname):
@@ -264,12 +292,14 @@ class Babel:
         return get_babel().default_domain
 
     @property
-    def domain_instance(self):
+    def domain_instance(self) -> "Domain":
         """The message domain for the current application's translations."""
         return get_babel().domain_instance
 
     @staticmethod
-    def _resolve_directories(directories: List[str], app=None):
+    def _resolve_directories(
+        directories: list[str], app: Flask | None = None
+    ) -> Iterator[str]:
         for path in directories:
             if os.path.isabs(path):
                 yield path
@@ -279,7 +309,7 @@ class Babel:
                 yield os.path.join(app.root_path, path)
 
 
-def get_translations() -> Union[Translations, NullTranslations]:
+def get_translations() -> Translations | NullTranslations:
     """Returns the correct gettext translations that should be used for
     this request.  This will never fail and return a dummy translation
     object if used outside the request or if a translation cannot be found.
@@ -316,7 +346,7 @@ def get_locale() -> Locale:
     return locale
 
 
-def _parse_locale(locale: Union[str, Locale]) -> Locale:
+def _parse_locale(locale: str | Locale) -> Locale:
     """Parse a locale name, with its components separated by either
     underscores (``pt_BR``) or hyphens (``pt-BR``).  `babel.Locale` objects
     are returned as-is.
@@ -357,7 +387,7 @@ def get_timezone() -> tzinfo:
     return tz
 
 
-def refresh():
+def refresh() -> None:
     """Refreshes the cached timezones and locale information.  This can
     be used to switch a translation between a request and if you want
     the changes to take place immediately, not just with the next request::
@@ -377,7 +407,7 @@ def refresh():
 
 
 @contextmanager
-def force_locale(locale):
+def force_locale(locale: str | Locale) -> Generator[None, None, None]:
     """Temporarily overrides the currently selected locale.
 
     Sometimes it is useful to switch the current locale to different one, do
@@ -405,7 +435,7 @@ def force_locale(locale):
         ctx.babel_locale, ctx.forced_babel_locale = original
 
 
-def _get_format(key, format) -> Optional[str]:
+def _get_format(key: str, format: str | None) -> str | None:
     """A small helper for the datetime formatting functions.  Looks up
     format defaults for different kinds.
     """
@@ -420,7 +450,7 @@ def _get_format(key, format) -> Optional[str]:
     return format
 
 
-def to_user_timezone(datetime):
+def to_user_timezone(datetime: datetime) -> datetime:
     """Convert a datetime object to the user's timezone.  This automatically
     happens on all date formatting unless rebasing is disabled.  If you need
     to convert a :class:`datetime.datetime` object at any time to the user's
@@ -431,7 +461,7 @@ def to_user_timezone(datetime):
     return datetime.astimezone(get_timezone())
 
 
-def to_utc(datetime):
+def to_utc(datetime: datetime) -> datetime:
     """Convert a datetime object to UTC and drop tzinfo.  This is the
     opposite operation to :func:`to_user_timezone`.
     """
@@ -440,7 +470,7 @@ def to_utc(datetime):
     return datetime.astimezone(UTC).replace(tzinfo=None)
 
 
-def _localize(tz, naive):
+def _localize(tz: tzinfo, naive: datetime) -> datetime:
     """Attach a timezone to a naive datetime.
 
     A timezone selector may still return a pytz timezone, which only gives
@@ -452,7 +482,9 @@ def _localize(tz, naive):
     return naive.replace(tzinfo=tz)
 
 
-def format_datetime(datetime=None, format=None, rebase=True):
+def format_datetime(
+    datetime: _Instant | None = None, format: str | None = None, rebase: bool = True
+) -> str:
     """Return a date formatted according to the given pattern.  If no
     :class:`~datetime.datetime` object is passed, the current time is
     assumed.  By default, rebasing happens, which causes the object to
@@ -472,7 +504,9 @@ def format_datetime(datetime=None, format=None, rebase=True):
     return _date_format(dates.format_datetime, datetime, format, rebase)
 
 
-def format_date(date=None, format=None, rebase=True):
+def format_date(
+    date: date | float | None = None, format: str | None = None, rebase: bool = True
+) -> str:
     """Return a date formatted according to the given pattern. Accepts a
     :class:`~datetime.datetime`, :class:`~datetime.date`, or Unix timestamp
     in seconds (an integer or float). If ``None`` is passed, the current
@@ -498,7 +532,11 @@ def format_date(date=None, format=None, rebase=True):
     return _date_format(dates.format_date, date, format, rebase)
 
 
-def format_time(time=None, format=None, rebase=True):
+def format_time(
+    time: time | datetime | float | None = None,
+    format: str | None = None,
+    rebase: bool = True,
+) -> str:
     """Return a time formatted according to the given pattern.  If no
     :class:`~datetime.datetime` object is passed, the current time is
     assumed.  By default, rebasing happens, which causes the object to
@@ -518,13 +556,13 @@ def format_time(time=None, format=None, rebase=True):
 
 
 def format_timedelta(
-    datetime_or_timedelta,
+    datetime_or_timedelta: datetime | timedelta | int,
     granularity: Literal[
         "year", "month", "week", "day", "hour", "minute", "second"
     ] = "second",
-    add_direction=False,
-    threshold=0.85,
-):
+    add_direction: bool = False,
+    threshold: float = 0.85,
+) -> str:
     """Format the time between now and the given date or the given timedelta.
 
     Dates may be naive or timezone-aware.  Naive dates are taken to be in
@@ -550,7 +588,13 @@ def format_timedelta(
     )
 
 
-def _date_format(formatter, obj, format, rebase, **extra):
+def _date_format(
+    formatter: Callable[..., str],
+    obj: _Instant | None,
+    format: str | None,
+    rebase: bool,
+    **extra: object,
+) -> str:
     """Internal helper that formats the date."""
     locale = get_locale()
     extra = {}
@@ -559,7 +603,7 @@ def _date_format(formatter, obj, format, rebase, **extra):
     return formatter(obj, format, locale=locale, **extra)
 
 
-def format_number(number) -> str:
+def format_number(number: _Number) -> str:
     """Return the given number formatted for the locale in request
 
     :param number: the number to format
@@ -571,7 +615,10 @@ def format_number(number) -> str:
 
 
 def format_decimal(
-    number, format=None, decimal_quantization=True, group_separator=True
+    number: _Number,
+    format: _NumberFormat | None = None,
+    decimal_quantization: bool = True,
+    group_separator: bool = True,
 ) -> str:
     """Return the given decimal number formatted for the locale in the request.
 
@@ -595,13 +642,13 @@ def format_decimal(
 
 
 def format_currency(
-    number,
-    currency,
-    format=None,
-    currency_digits=True,
+    number: _Number,
+    currency: str,
+    format: _NumberFormat | None = None,
+    currency_digits: bool = True,
     format_type: Literal["standard", "accounting", "name"] = "standard",
-    decimal_quantization=True,
-    group_separator=True,
+    decimal_quantization: bool = True,
+    group_separator: bool = True,
 ) -> str:
     """Return the given number formatted for the locale in the request.
 
@@ -633,7 +680,10 @@ def format_currency(
 
 
 def format_percent(
-    number, format=None, decimal_quantization=True, group_separator=True
+    number: _Number,
+    format: _NumberFormat | None = None,
+    decimal_quantization: bool = True,
+    group_separator: bool = True,
 ) -> str:
     """Return formatted percent value for the locale in the request.
 
@@ -656,7 +706,11 @@ def format_percent(
     )
 
 
-def format_scientific(number, format=None, decimal_quantization=True) -> str:
+def format_scientific(
+    number: _Number,
+    format: _NumberFormat | None = None,
+    decimal_quantization: bool = True,
+) -> str:
     """Return value formatted in scientific notation for the locale in request
 
     :param number: the number to format
@@ -687,25 +741,29 @@ class Domain(object):
         )
     """
 
-    def __init__(self, translation_directories=None, domain="messages"):
+    def __init__(
+        self,
+        translation_directories: str | Iterable[str] | None = None,
+        domain: str = "messages",
+    ) -> None:
         if isinstance(translation_directories, str):
             translation_directories = [translation_directories]
         self._translation_directories = translation_directories
 
-        self.domain = domain.split(";")
+        self.domain: list[str] = domain.split(";")
 
-        self.cache = {}
+        self.cache: _TranslationsCache = {}
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "<Domain({!r}, {!r})>".format(self._translation_directories, self.domain)
 
     @property
-    def translation_directories(self):
+    def translation_directories(self) -> Iterable[str]:
         if self._translation_directories is not None:
             return self._translation_directories
         return get_babel().translation_directories
 
-    def as_default(self):
+    def as_default(self) -> None:
         """Set this domain as default for the current request"""
         ctx = _get_current_context()
 
@@ -714,11 +772,11 @@ class Domain(object):
 
         ctx.babel_domain = self
 
-    def get_translations_cache(self, ctx):
+    def get_translations_cache(self, ctx: object) -> _TranslationsCache:
         """Returns dictionary-like object for translation caching"""
         return self.cache
 
-    def get_translations(self):
+    def get_translations(self) -> Translations | NullTranslations:
         ctx = _get_current_context()
 
         if ctx is None:
@@ -749,7 +807,7 @@ class Domain(object):
             cache[str(locale), self.domain[0]] = translations
             return translations
 
-    def gettext(self, string, **variables):
+    def gettext(self, string: str, **variables: object) -> str:
         """Translates a string with the current locale and passes in the
         given keyword arguments as mapping to a string formatting string.
 
@@ -762,7 +820,9 @@ class Domain(object):
         s = t.ugettext(string)
         return s if not variables else s % variables
 
-    def ngettext(self, singular, plural, num, **variables):
+    def ngettext(
+        self, singular: str, plural: str, num: int, **variables: object
+    ) -> str:
         """Translates a string with the current locale and passes in the
         given keyword arguments as mapping to a string formatting string.
         The `num` parameter is used to dispatch between singular and various
@@ -779,7 +839,7 @@ class Domain(object):
         s = t.ungettext(singular, plural, num)
         return s if not variables else s % variables
 
-    def pgettext(self, context, string, **variables):
+    def pgettext(self, context: str, string: str, **variables: object) -> str:
         """Like :func:`gettext` but with a context.
 
         .. versionadded:: 0.7
@@ -788,7 +848,9 @@ class Domain(object):
         s = t.upgettext(context, string)
         return s if not variables else s % variables
 
-    def npgettext(self, context, singular, plural, num, **variables):
+    def npgettext(
+        self, context: str, singular: str, plural: str, num: int, **variables: object
+    ) -> str:
         """Like :func:`ngettext` but with a context.
 
         .. versionadded:: 0.7
@@ -798,7 +860,7 @@ class Domain(object):
         s = t.unpgettext(context, singular, plural, num)
         return s if not variables else s % variables
 
-    def lazy_gettext(self, string, **variables):
+    def lazy_gettext(self, string: str, **variables: object) -> LazyString:
         """Like :func:`gettext` but the string returned is lazy which means
         it will be translated when it is used as an actual string.
 
@@ -812,7 +874,9 @@ class Domain(object):
         """
         return LazyString(self.gettext, string, **variables)
 
-    def lazy_ngettext(self, singular, plural, num, **variables):
+    def lazy_ngettext(
+        self, singular: str, plural: str, num: int, **variables: object
+    ) -> LazyString:
         """Like :func:`ngettext` but the string returned is lazy which means
         it will be translated when it is used as an actual string.
 
@@ -830,7 +894,9 @@ class Domain(object):
         """
         return LazyString(self.ngettext, singular, plural, num, **variables)
 
-    def lazy_pgettext(self, context, string, **variables):
+    def lazy_pgettext(
+        self, context: str, string: str, **variables: object
+    ) -> LazyString:
         """Like :func:`pgettext` but the string returned is lazy which means
         it will be translated when it is used as an actual string.
 
@@ -847,7 +913,7 @@ class _BabelContext:
     babel_domain: Domain | None = None
 
 
-def _get_current_context() -> Optional[_BabelContext]:
+def _get_current_context() -> _BabelContext | None:
     if not g:
         return None
 
@@ -869,36 +935,38 @@ def get_domain() -> Domain:
 
 
 # Create shortcuts for the default Flask domain
-def gettext(*args, **kwargs) -> str:
-    return get_domain().gettext(*args, **kwargs)
+def gettext(string: str, **variables: object) -> str:
+    return get_domain().gettext(string, **variables)
 
 
 _ = gettext
 
 
-def ngettext(*args, **kwargs) -> str:
-    return get_domain().ngettext(*args, **kwargs)
+def ngettext(singular: str, plural: str, num: int, **variables: object) -> str:
+    return get_domain().ngettext(singular, plural, num, **variables)
 
 
-def pgettext(*args, **kwargs) -> str:
-    return get_domain().pgettext(*args, **kwargs)
+def pgettext(context: str, string: str, **variables: object) -> str:
+    return get_domain().pgettext(context, string, **variables)
 
 
-def npgettext(*args, **kwargs) -> str:
-    return get_domain().npgettext(*args, **kwargs)
+def npgettext(
+    context: str, singular: str, plural: str, num: int, **variables: object
+) -> str:
+    return get_domain().npgettext(context, singular, plural, num, **variables)
 
 
-def lazy_gettext(*args, **kwargs) -> LazyString:
+def lazy_gettext(*args: object, **kwargs: object) -> LazyString:
     return LazyString(gettext, *args, **kwargs)
 
 
-def lazy_pgettext(*args, **kwargs) -> LazyString:
+def lazy_pgettext(*args: object, **kwargs: object) -> LazyString:
     return LazyString(pgettext, *args, **kwargs)
 
 
-def lazy_ngettext(*args, **kwargs) -> LazyString:
+def lazy_ngettext(*args: object, **kwargs: object) -> LazyString:
     return LazyString(ngettext, *args, **kwargs)
 
 
-def lazy_npgettext(*args, **kwargs) -> LazyString:
+def lazy_npgettext(*args: object, **kwargs: object) -> LazyString:
     return LazyString(npgettext, *args, **kwargs)

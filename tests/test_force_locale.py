@@ -111,7 +111,7 @@ def test_refresh_after_exception_in_nested_force_locale():
         (Locale("en", territory="US"), "en_US"),
     ],
 )
-def test_force_locale_names(forced, expected):
+def test_force_locale_names(forced: str | Locale, expected: str):
     app = flask.Flask(__name__)
     babel.Babel(app, locale_selector=lambda: "de_DE")
 
@@ -125,7 +125,7 @@ def test_force_locale_names(forced, expected):
     "forced, error",
     [("en--US", ValueError), ("zz-ZZ", UnknownLocaleError)],
 )
-def test_force_invalid_locale(forced, error):
+def test_force_invalid_locale(forced: str, error: type[Exception]):
     app = flask.Flask(__name__)
     babel.Babel(app, locale_selector=lambda: "de_DE")
 

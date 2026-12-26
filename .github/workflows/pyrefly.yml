@@ -22,4 +22,4 @@ jobs:
           enable-cache: false
 
       - name: Run Pyrefly
-        run: uv run --with pyrefly==1.5.3 pyrefly check --preset default
+        run: uv run --with pyrefly==1.5.3 pyrefly check --preset strict

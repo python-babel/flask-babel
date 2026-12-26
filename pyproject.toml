@@ -38,6 +38,7 @@ Documentation = "https://python-babel.github.io/flask-babel/"
 dev = [
     "black>=24.4.2,<25",
     "pytest>=8",
+    "typing-extensions>=4.4",
     "pytest-mock>=3.10",
     "pytest-cov>=5",
     "sphinx>=7",

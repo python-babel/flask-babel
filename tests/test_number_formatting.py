@@ -90,7 +90,7 @@ def test_number_format_options_in_templates():
     babel.Babel(app)
     n = Decimal("1234.5678")
 
-    def render(expression):
+    def render(expression: str) -> str:
         return flask.render_template_string("{{ " + expression + " }}", n=n)
 
     with app.test_request_context():

@@ -1,5 +1,9 @@
+from typing import Any
+
 import flask
 import pytest
+from babel import Locale
+from typing_extensions import override
 
 import flask_babel as babel
 from flask_babel import get_babel
@@ -115,7 +119,7 @@ def test_options_are_shared_between_apps():
 
 
 def test_unknown_option():
-    options: dict[str, bool] = {"not_a_real_option": True}
+    options: dict[str, Any] = {"not_a_real_option": True}
     with pytest.raises(TypeError):
         babel.Babel(**options)
 
@@ -137,7 +141,14 @@ def test_positional_options():
 
 def test_options_reach_overridden_init_app():
     class FrenchBabel(babel.Babel):
-        def init_app(self, app, default_locale="fr", *args, **kwargs):
+        @override
+        def init_app(
+            self,
+            app: flask.Flask,
+            default_locale: str | Locale | None = "fr",
+            *args: Any,
+            **kwargs: Any,
+        ) -> None:
             super().init_app(app, default_locale, *args, **kwargs)
 
     app = flask.Flask(__name__)

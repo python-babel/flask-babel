@@ -1,7 +1,10 @@
+from pathlib import Path
+
 import flask
 import pytest
 from babel.messages.catalog import Catalog
 from babel.messages.mofile import write_mo
+from pytest_mock import MockerFixture
 
 import flask_babel as babel
 
@@ -9,10 +12,10 @@ import flask_babel as babel
 @pytest.mark.parametrize("same_domain", [False, True])
 @pytest.mark.parametrize("reverse_requests", [False, True])
 def test_shared_babel_keeps_application_catalogs_separate(
-    tmp_path, mocker, same_domain, reverse_requests
+    tmp_path: Path, mocker: MockerFixture, same_domain: bool, reverse_requests: bool
 ):
     extension = babel.Babel()
-    apps = []
+    apps: list[flask.Flask] = []
     for index in range(2):
         domain = "messages" if same_domain else "domain%d" % index
         directory = tmp_path / str(index) / "de" / "LC_MESSAGES"
@@ -44,7 +47,7 @@ def test_shared_babel_keeps_application_catalogs_separate(
         "babel.support.Translations.load", wraps=babel.support.Translations.load
     )
     order = [1, 0] if reverse_requests else [0, 1]
-    domains = {}
+    domains: dict[int, babel.Domain] = {}
     for index in order + order:
         assert apps[index].test_client().get("/").get_data(
             as_text=True

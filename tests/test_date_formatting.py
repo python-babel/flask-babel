@@ -1,16 +1,18 @@
+import datetime as dt
 import warnings
 from datetime import datetime, timedelta, timezone, UTC
 from zoneinfo import ZoneInfo
 
 import flask
 import pytest
+from typing_extensions import override
 
 import flask_babel as babel
 from flask_babel import get_babel
 
 
 @pytest.fixture
-def fixed_datetime(monkeypatch):
+def fixed_datetime(monkeypatch: pytest.MonkeyPatch) -> type[datetime]:
     """
     Freeze the current time, as seen by Flask-Babel, at 12:00 UTC on
     2026-01-01. Returns the datetime class to build test values with.
@@ -18,7 +20,8 @@ def fixed_datetime(monkeypatch):
 
     class FixedDatetime(datetime):
         @classmethod
-        def now(cls, tz=None):
+        @override
+        def now(cls, tz: dt.tzinfo | None = None):
             return cls(2026, 1, 1, 12, tzinfo=UTC).astimezone(tz)
 
     monkeypatch.setattr(babel, "datetime", FixedDatetime)
@@ -27,7 +30,9 @@ def fixed_datetime(monkeypatch):
 
 @pytest.mark.parametrize("hours, expected", [(-1, "1 hour ago"), (1, "in 1 hour")])
 @pytest.mark.parametrize("use_datetime", [True, False])
-def test_timedelta_direction(fixed_datetime, hours, expected, use_datetime):
+def test_timedelta_direction(
+    fixed_datetime: type[datetime], hours: int, expected: str, use_datetime: bool
+):
     app = flask.Flask(__name__)
     babel.Babel(app)
     value = timedelta(hours=hours)
@@ -56,7 +61,9 @@ def test_timedelta_direction(fixed_datetime, hours, expected, use_datetime):
     ],
     ids=["naive", "UTC", "Asia/Tokyo", "America/Los_Angeles", "+05:30"],
 )
-def test_timedelta_from_aware_datetime(fixed_datetime, hour, minute, tzinfo):
+def test_timedelta_from_aware_datetime(
+    fixed_datetime: type[datetime], hour: int, minute: int, tzinfo: dt.tzinfo | None
+):
     """
     Ensure timezone-aware datetimes are compared with the current time as
     the same instant, whichever timezone they are in, and that naive
@@ -78,7 +85,7 @@ def test_timedelta_from_aware_datetime(fixed_datetime, hour, minute, tzinfo):
 
 
 @pytest.mark.parametrize("aware", [True, False])
-def test_timedelta_from_current_time(aware):
+def test_timedelta_from_current_time(aware: bool):
     """
     Ensure datetimes are compared with the real current time, without
     raising any warnings.

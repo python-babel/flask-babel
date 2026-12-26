@@ -1,9 +1,12 @@
 import pytest
+from typing_extensions import override
+
 from flask_babel.speaklater import LazyString
 
 
 class ReflectedTemplate(str):
-    def __mod__(self, value):
+    @override
+    def __mod__(self, value: object):
         return NotImplemented
 
 
@@ -18,7 +21,7 @@ def test_percent_operator_can_use_reflected_formatting():
 
 
 def test_reflected_formatting_evaluates_when_used():
-    calls = []
+    calls: list[bool] = []
     value = LazyString(lambda: calls.append(True) or "world")
     assert calls == []
     assert ReflectedTemplate("%s") % value == "world"

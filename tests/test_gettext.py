@@ -1,4 +1,5 @@
 import flask
+from pytest_mock import MockerFixture
 
 import flask_babel as babel
 from flask_babel import gettext, lazy_gettext, lazy_ngettext, ngettext, get_babel
@@ -18,7 +19,7 @@ def test_template_basics():
     app = flask.Flask(__name__)
     babel.Babel(app, default_locale="de_DE")
 
-    def t(x):
+    def t(x: str) -> str:
         return flask.render_template_string("{{ %s }}" % x)
 
     with app.test_request_context():
@@ -171,7 +172,7 @@ def test_multiple_apps():
         )
 
 
-def test_cache(mocker):
+def test_cache(mocker: MockerFixture):
     load_mock = mocker.patch(
         "babel.support.Translations.load", side_effect=babel.support.Translations.load
     )

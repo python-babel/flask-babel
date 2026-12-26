@@ -13,16 +13,16 @@ class LocalizingTimezone(tzinfo):
     the wrong UTC offset, so ``localize()`` has to be used instead.
     """
 
-    def utcoffset(self, dt):
+    def utcoffset(self, dt: datetime | None):
         return timedelta(minutes=65)
 
-    def dst(self, dt):
+    def dst(self, dt: datetime | None):
         return timedelta(0)
 
-    def tzname(self, dt):
+    def tzname(self, dt: datetime | None):
         return "LMT"
 
-    def localize(self, dt):
+    def localize(self, dt: datetime):
         return dt.replace(tzinfo=ZoneInfo("Europe/Vienna"))
 
 
@@ -52,7 +52,7 @@ def test_unknown_default_timezone():
         (None, ZoneInfo("America/Los_Angeles")),
     ],
 )
-def test_timezone_selector(selected, expected):
+def test_timezone_selector(selected: str | tzinfo | None, expected: tzinfo):
     app = flask.Flask(__name__)
     babel.Babel(
         app,
@@ -67,7 +67,7 @@ def test_timezone_selector(selected, expected):
 @pytest.mark.parametrize(
     "selected", ["Europe/Vienna", ZoneInfo("Europe/Vienna")], ids=["name", "ZoneInfo"]
 )
-def test_to_user_timezone(selected):
+def test_to_user_timezone(selected: str | ZoneInfo):
     app = flask.Flask(__name__)
     babel.Babel(app, timezone_selector=lambda: selected)
     vienna = ZoneInfo("Europe/Vienna")
@@ -92,7 +92,7 @@ def test_to_user_timezone(selected):
 @pytest.mark.parametrize(
     "selected", ["Europe/Vienna", ZoneInfo("Europe/Vienna")], ids=["name", "ZoneInfo"]
 )
-def test_to_utc(selected):
+def test_to_utc(selected: str | ZoneInfo):
     app = flask.Flask(__name__)
     babel.Babel(app, timezone_selector=lambda: selected)
 

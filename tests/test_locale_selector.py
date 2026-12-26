@@ -18,9 +18,9 @@ import flask_babel as babel
         (None, "de_DE"),
     ],
 )
-def test_locale_selector(selected, expected):
+def test_locale_selector(selected: str | Locale | None, expected: str):
     app = flask.Flask(__name__)
-    calls = []
+    calls: list[bool] = []
 
     def select_locale():
         calls.append(True)
@@ -41,7 +41,7 @@ def test_locale_selector(selected, expected):
     "selected, error",
     [("pt--BR", ValueError), ("zz-ZZ", UnknownLocaleError)],
 )
-def test_invalid_locale_selector(selected, error):
+def test_invalid_locale_selector(selected: str, error: type[Exception]):
     app = flask.Flask(__name__)
     babel.Babel(app, locale_selector=lambda: selected)
     with app.test_request_context(), pytest.raises(error):
@@ -58,7 +58,7 @@ def test_invalid_locale_selector(selected, error):
     ],
 )
 @pytest.mark.parametrize("from_config", [True, False])
-def test_default_locale(default, expected, from_config):
+def test_default_locale(default: str | Locale, expected: str, from_config: bool):
     app = flask.Flask(__name__)
     if from_config:
         app.config["BABEL_DEFAULT_LOCALE"] = default
@@ -83,7 +83,7 @@ def test_hyphenated_default_locale_loads_translations():
     "default, error",
     [("pt--BR", ValueError), ("zz-ZZ", UnknownLocaleError)],
 )
-def test_invalid_default_locale(default, error):
+def test_invalid_default_locale(default: str, error: type[Exception]):
     app = flask.Flask(__name__)
     babel.Babel(app, default_locale=default)
     with app.test_request_context(), pytest.raises(error):
