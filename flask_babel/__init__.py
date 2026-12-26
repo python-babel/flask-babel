@@ -389,21 +389,19 @@ def force_locale(locale):
         yield
         return
 
-    orig_attrs = {}
-    for key in ("babel_translations", "babel_locale"):
-        orig_attrs[key] = getattr(ctx, key, None)
+    locale = _parse_locale(locale)
+    attrs = vars(ctx)
+    keys = ("babel_translations", "babel_locale", "forced_babel_locale")
+    original = {key: attrs[key] for key in keys if key in attrs}
 
     try:
-        ctx.babel_locale = _parse_locale(locale)
-        ctx.forced_babel_locale = ctx.babel_locale
+        ctx.babel_locale = ctx.forced_babel_locale = locale
         ctx.babel_translations = None
         yield
     finally:
-        if hasattr(ctx, "forced_babel_locale"):
-            del ctx.forced_babel_locale
-
-        for key, value in orig_attrs.items():
-            setattr(ctx, key, value)
+        for key in keys:
+            attrs.pop(key, None)
+        attrs.update(original)
 
 
 def _get_format(key, format) -> Optional[str]:

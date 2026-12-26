@@ -75,6 +75,33 @@ def test_refresh_during_force_locale():
             assert str(babel.get_locale()) == "en_US"
 
 
+def test_refresh_after_nested_force_locale():
+    app = flask.Flask(__name__)
+    babel.Babel(app, default_locale="en")
+
+    with app.test_request_context():
+        with babel.force_locale("de"):
+            with babel.force_locale("fr"):
+                babel.refresh()
+                assert str(babel.get_locale()) == "fr"
+            babel.refresh()
+            assert babel.gettext("Yes") == "Ja"
+        babel.refresh()
+        assert str(babel.get_locale()) == "en"
+
+
+def test_refresh_after_exception_in_nested_force_locale():
+    app = flask.Flask(__name__)
+    babel.Babel(app)
+
+    with app.test_request_context(), babel.force_locale("de"):
+        with pytest.raises(RuntimeError):
+            with babel.force_locale("fr"):
+                raise RuntimeError
+        babel.refresh()
+        assert str(babel.get_locale()) == "de"
+
+
 @pytest.mark.parametrize(
     "forced, expected",
     [
@@ -107,3 +134,9 @@ def test_force_invalid_locale(forced, error):
             with babel.force_locale(forced):
                 pass
         assert str(babel.get_locale()) == "de_DE"
+
+        with babel.force_locale("fr"):
+            with pytest.raises(error), babel.force_locale(forced):
+                pass
+            babel.refresh()
+            assert str(babel.get_locale()) == "fr"

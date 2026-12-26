@@ -1,6 +1,8 @@
 v5.0.0
 ------
 
+- Preserve the outer `force_locale()` locale when `refresh()` runs after
+  a nested `force_locale()` block.
 - Accept hyphen-separated locale names, such as `pt-BR`, from locale selectors,
   in `BABEL_DEFAULT_LOCALE` and in `force_locale()`. (#243, #228)
 - Correct past and future directions for datetime values in
