@@ -1,3 +1,60 @@
+v5.0.0
+------
+
+- Outside a Flask application context, `get_locale()` and `get_timezone()`
+  raise `RuntimeError`. If you used `get_locale() is None` to detect a
+  missing context, use `not flask.has_app_context()` instead.
+- Preserve the outer `force_locale()` locale when `refresh()` runs after
+  a nested `force_locale()` block.
+- Accept hyphen-separated locale names, such as `pt-BR`, from locale selectors,
+  in `BABEL_DEFAULT_LOCALE` and in `force_locale()`. (#243, #228)
+- Correct past and future directions for datetime values in
+  `format_timedelta(..., add_direction=True)` and the `timedeltaformat` filter.
+- Accept Unix timestamps in format_date and the dateformat template filter. (#203)
+- Accept timezone-aware datetimes in `format_timedelta` and the
+  `timedeltaformat` filter, which previously raised a `TypeError`. Naive
+  datetimes are still taken to be in UTC. (#233)
+- Add `decimal_quantization` and `group_separator` options to the number
+  formatting functions and their template filters. (#244)
+- Fix `LazyString.__rmod__` concatenating instead of applying percent
+  formatting. (#234)
+- Support format specifications on lazy strings, such as `f"{lazy:>5}"`. (#254)
+- Timezones now use the standard library's `zoneinfo` instead of `pytz`, which
+  is no longer a dependency. `get_timezone()` and `Babel.default_timezone`
+  return `zoneinfo.ZoneInfo` objects. Timezone selectors may return a timezone
+  name or any `tzinfo` object, including `pytz` timezones. `tzdata` is
+  installed automatically on Windows; other systems without a timezone
+  database need to install it themselves. (#240)
+- `to_utc()` resolves ambiguous local times, such as the repeated hour when
+  clocks go back, using the `fold` attribute of the datetime. Previously the
+  later of the two was always used.
+- `Babel()` now retains options for every application you pass to
+  `init_app()`. Unknown constructor options raise `TypeError`. Subclasses
+  that accept custom constructor options must handle them in `__init__()`.
+  (#232)
+- Fix applications that share a `Babel` instance using each other's
+  translations. `Babel.domain_instance` is now read-only, and returns the
+  domain of the current application. (#249)
+- Flask 3.0 or greater is now required.
+- Dropped support for end-of-life Python 3.8, 3.9 and 3.10. Python 3.11 or
+  greater is now required.
+
+v4.1.0
+------
+
+This version was tagged but never published to PyPI. Its changes are first
+available in v5.0.0.
+
+- Fix plurals not being translated when using multiple domains, if a locale
+  only exists in some of them. (#241)
+
+v4.0.0
+------
+
+- Dropped support for end-of-life Python 3.7, added tests for PyPy 3.9.
+- Replace the deprecated `locked_cached_property` decorator with
+  `cached_property`. (#230)
+
 v3.1.0
 ------
 

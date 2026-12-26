@@ -22,7 +22,7 @@ copyright = "2020, Armin Ronacher"
 author = "Armin Ronacher"
 
 # The full version, including alpha/beta/rc tags
-release = "4.0.0"
+release = "5.0.0"
 
 
 # -- General configuration ---------------------------------------------------
@@ -30,7 +30,10 @@ release = "4.0.0"
 # Add any Sphinx extension module names here, as strings. They can be
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
-extensions = ["sphinx.ext.autodoc", "sphinx.ext.viewcode"]
+extensions = ["sphinx.ext.autodoc", "sphinx.ext.doctest", "sphinx.ext.viewcode"]
+
+# Flask(__name__) needs a module with a root path, not the doctest default of builtins.
+doctest_global_setup = '__name__ = "__main__"'
 
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]

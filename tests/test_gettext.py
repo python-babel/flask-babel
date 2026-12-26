@@ -1,7 +1,8 @@
 import flask
+from pytest_mock import MockerFixture
 
 import flask_babel as babel
-from flask_babel import gettext, lazy_gettext, lazy_ngettext, ngettext, get_babel
+from flask_babel import get_babel, gettext, lazy_gettext, lazy_ngettext, ngettext
 
 
 def test_basics():
@@ -18,8 +19,8 @@ def test_template_basics():
     app = flask.Flask(__name__)
     babel.Babel(app, default_locale="de_DE")
 
-    def t(x):
-        return flask.render_template_string("{{ %s }}" % x)
+    def t(x: str) -> str:
+        return flask.render_template_string("{{ " + x + " }}")
 
     with app.test_request_context():
         assert t("gettext('Hello %(name)s!', name='Peter')") == "Hallo Peter!"
@@ -53,11 +54,13 @@ def test_lazy_gettext():
     with app.test_request_context():
         assert str(yes) == "Ja"
         assert yes.__html__() == "Ja"
+        assert f"{yes:>5}" == "   Ja"
 
     get_babel(app).default_locale = "en_US"
     with app.test_request_context():
         assert str(yes) == "Yes"
         assert yes.__html__() == "Yes"
+        assert f"{yes:>5}" == "  Yes"
 
 
 def test_lazy_ngettext():
@@ -91,11 +94,11 @@ def test_list_translations():
     b = babel.Babel(app, default_locale="de_DE")
 
     with app.app_context():
-        translations = b.list_translations()
+        translations = sorted(b.list_translations(), key=str)
         assert len(translations) == 3
         assert str(translations[0]) == "de"
-        assert str(translations[1]) == "ja"
-        assert str(translations[2]) == "de_DE"
+        assert str(translations[1]) == "de_DE"
+        assert str(translations[2]) == "ja"
 
 
 def test_list_translations_default_locale_exists():
@@ -103,7 +106,7 @@ def test_list_translations_default_locale_exists():
     b = babel.Babel(app, default_locale="de")
 
     with app.app_context():
-        translations = b.list_translations()
+        translations = sorted(b.list_translations(), key=str)
         assert len(translations) == 2
         assert str(translations[0]) == "de"
         assert str(translations[1]) == "ja"
@@ -124,7 +127,7 @@ def test_no_formatting():
 
 def test_domain():
     app = flask.Flask(__name__)
-    b = babel.Babel(app, default_locale="de_DE")
+    babel.Babel(app, default_locale="de_DE")
     domain = babel.Domain(domain="test")
 
     with app.test_request_context():
@@ -134,7 +137,7 @@ def test_domain():
 
 def test_as_default():
     app = flask.Flask(__name__)
-    b = babel.Babel(app, default_locale="de_DE")
+    babel.Babel(app, default_locale="de_DE")
     domain = babel.Domain(domain="test")
 
     with app.test_request_context():
@@ -145,7 +148,7 @@ def test_as_default():
 
 def test_default_domain():
     app = flask.Flask(__name__)
-    b = babel.Babel(app, default_locale="de_DE", default_domain="test")
+    babel.Babel(app, default_locale="de_DE", default_domain="test")
 
     with app.test_request_context():
         assert babel.gettext("first") == "erste"
@@ -164,10 +167,12 @@ def test_multiple_apps():
         assert ("de_DE", "messages") in b1.domain_instance.get_translations_cache(ctx)
 
     with app2.test_request_context() as ctx:
-        assert "de_DE", "messages" not in b2.domain_instance.get_translations_cache(ctx)
+        assert ("de_DE", "messages") not in b2.domain_instance.get_translations_cache(
+            ctx
+        )
 
 
-def test_cache(mocker):
+def test_cache(mocker: MockerFixture):
     load_mock = mocker.patch(
         "babel.support.Translations.load", side_effect=babel.support.Translations.load
     )
@@ -230,13 +235,11 @@ def test_plurals():
 
     # Plural-Forms: nplurals=2; plural=(n != 1)
     with app.test_request_context(environ_overrides={"LANG": "de_DE"}):
-
         assert ngettext("%(num)s Apple", "%(num)s Apples", 1) == "1 Apfel"
         assert ngettext("%(num)s Apple", "%(num)s Apples", 2) == "2 Äpfel"
 
     # Plural-Forms: nplurals=1; plural=0;
     with app.test_request_context(environ_overrides={"LANG": "ja"}):
-
         assert ngettext("%(num)s Apple", "%(num)s Apples", 1) == "リンゴ 1 個"
         assert ngettext("%(num)s Apple", "%(num)s Apples", 2) == "リンゴ 2 個"
 
@@ -247,18 +250,8 @@ def test_plurals_different_domains():
 
     app.config.update(
         {
-            "BABEL_TRANSLATION_DIRECTORIES": ";".join(
-                (
-                    "translations",
-                    "translations_different_domain",
-                )
-            ),
-            "BABEL_DOMAIN": ";".join(
-                (
-                    "messages",
-                    "myapp",
-                )
-            ),
+            "BABEL_TRANSLATION_DIRECTORIES": "translations;translations_different_domain",
+            "BABEL_DOMAIN": "messages;myapp",
         }
     )
 
@@ -269,12 +262,10 @@ def test_plurals_different_domains():
 
     # Plural-Forms: nplurals=2; plural=(n != 1)
     with app.test_request_context(environ_overrides={"LANG": "de_DE"}):
-
         assert ngettext("%(num)s Apple", "%(num)s Apples", 1) == "1 Apfel"
         assert ngettext("%(num)s Apple", "%(num)s Apples", 2) == "2 Äpfel"
 
     # Plural-Forms: nplurals=1; plural=0;
     with app.test_request_context(environ_overrides={"LANG": "ja"}):
-
         assert ngettext("%(num)s Apple", "%(num)s Apples", 1) == "リンゴ 1 個"
         assert ngettext("%(num)s Apple", "%(num)s Apples", 2) == "リンゴ 2 個"

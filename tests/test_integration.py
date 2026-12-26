@@ -2,6 +2,7 @@ import pickle
 
 import flask
 from babel.support import NullTranslations
+from markupsafe import Markup
 
 import flask_babel as babel
 from flask_babel import get_translations, gettext, lazy_gettext
@@ -28,9 +29,7 @@ def test_multiple_directories():
 
     app.config.update(
         {
-            "BABEL_TRANSLATION_DIRECTORIES": ";".join(
-                ("translations", "renamed_translations")
-            ),
+            "BABEL_TRANSLATION_DIRECTORIES": "translations;renamed_translations",
             "BABEL_DEFAULT_LOCALE": "de_DE",
         }
     )
@@ -38,13 +37,13 @@ def test_multiple_directories():
     b.init_app(app)
 
     with app.test_request_context():
-        translations = b.list_translations()
+        translations = sorted(b.list_translations(), key=str)
 
         assert len(translations) == 4
         assert str(translations[0]) == "de"
-        assert str(translations[1]) == "ja"
-        assert str(translations[2]) == "de"
-        assert str(translations[3]) == "de_DE"
+        assert str(translations[1]) == "de"
+        assert str(translations[2]) == "de_DE"
+        assert str(translations[3]) == "ja"
 
         assert gettext("Hello %(name)s!", name="Peter") == "Hallo Peter!"
 
@@ -59,19 +58,9 @@ def test_multiple_directories_multiple_domains():
 
     app.config.update(
         {
-            "BABEL_TRANSLATION_DIRECTORIES": ";".join(
-                (
-                    "renamed_translations",
-                    "translations_different_domain",
-                )
-            ),
+            "BABEL_TRANSLATION_DIRECTORIES": "renamed_translations;translations_different_domain",
             "BABEL_DEFAULT_LOCALE": "de_DE",
-            "BABEL_DOMAIN": ";".join(
-                (
-                    "messages",
-                    "myapp",
-                )
-            ),
+            "BABEL_DOMAIN": "messages;myapp",
         }
     )
 
@@ -99,9 +88,7 @@ def test_multiple_directories_different_domain():
 
     app.config.update(
         {
-            "BABEL_TRANSLATION_DIRECTORIES": ";".join(
-                ("translations_different_domain", "renamed_translations")
-            ),
+            "BABEL_TRANSLATION_DIRECTORIES": "translations_different_domain;renamed_translations",
             "BABEL_DEFAULT_LOCALE": "de_DE",
             "BABEL_DOMAIN": "myapp",
         }
@@ -153,7 +140,25 @@ def test_lazy_old_style_formatting():
     assert lazy_string % {"name": "test"} == "Hello test"
 
     lazy_string = lazy_gettext("test")
-    assert "Hello %s" % lazy_string == "Hello test"
+    template = "Hello %s"
+    assert template % lazy_string == "Hello test"
+
+
+def test_lazy_translations_in_html():
+    app = flask.Flask(__name__)
+    babel.Babel(app, default_locale="de")
+    name = "<A & B>"
+    label = lazy_gettext("Hello %(name)s!", name=name)
+    message = lazy_gettext("<em>{name}</em>")
+
+    with app.test_request_context():
+        rendered = flask.render_template_string(
+            "{{ label }} {{ message }}",
+            label=str(label),
+            message=Markup(str(message)).format(name=name),
+        )
+
+    assert rendered == "Hallo &lt;A &amp; B&gt;! <em>&lt;A &amp; B&gt;</em>"
 
 
 def test_lazy_pickling():
