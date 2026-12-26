@@ -3,29 +3,26 @@ Flask-Babel
 
 .. module:: flask_babel
 
-Flask-Babel is an extension to `Flask`_ that adds i18n and l10n support to
-any Flask application with the help of `babel`_ and its own copy of
-`speaklater`_.  It has built-in support for date formatting including timezones,
-as well as a very simple and friendly interface to :mod:`gettext`
-translations.
+Flask-Babel helps `Flask`_ applications translate messages and format dates,
+times and numbers for each user. It uses `Babel`_ for locale data and
+:mod:`gettext` for translations.
+
+.. _installation-requirements:
 
 Installation
 ------------
 
-Install the extension from PyPi::
+Flask-Babel 5 requires Python 3.11 or later. Install it from PyPI::
 
-    $ pip install Flask-Babel
+    $ python -m pip install Flask-Babel
 
-Please note that Flask-Babel requires Jinja >=2.5.  If you are using an
-older version you will have to upgrade or disable the Jinja support
-(see configuration).
-
+Pip also installs Flask 3.0 or later, Babel 2.12 or later and Jinja 3.1
+or later. If you use Flask-Babel 4, see :ref:`upgrade-v5`.
 
 Configuration
 -------------
 
-To get started all you need to do is to instantiate a :class:`Babel`
-object after configuring the application::
+Set the application configuration before you initialize :class:`Babel`::
 
     from flask import Flask
     from flask_babel import Babel
@@ -33,46 +30,41 @@ object after configuring the application::
     app = Flask(__name__)
     babel = Babel(app)
 
-To disable jinja support, include ``configure_jinja=False`` in the Babel
-constructor call. The babel object itself can be used to configure the babel
-support further. Babel has the following configuration values that can be used
-to change some internal defaults:
+To disable the Jinja filters and translation functions, pass
+``configure_jinja=False`` to :class:`Babel`.
 
 =============================== =============================================
-`BABEL_DEFAULT_LOCALE`          The default locale to use if no locale
-                                selector is registered.  This defaults
-                                to ``'en'``.
-`BABEL_DEFAULT_TIMEZONE`        The timezone to use for user facing dates.
-                                This defaults to ``'UTC'`` which also is the
-                                timezone your application must use internally.
-`BABEL_TRANSLATION_DIRECTORIES` A semi-colon (``;``) separated string of
-                                absolute and relative (to the `root_path` of
-                                the application object) paths to translation
-                                folders. Defaults to ``translations``.
-`BABEL_DOMAIN`                  The message domain used by the application.
+Configuration key               Description
+=============================== =============================================
+`BABEL_DEFAULT_LOCALE`          The default locale. Defaults to ``'en'``.
+`BABEL_DEFAULT_TIMEZONE`        The timezone for display. Defaults to
+                                ``'UTC'``.
+`BABEL_TRANSLATION_DIRECTORIES` Translation directories, relative to
+                                ``app.root_path`` or absolute. Separate paths
+                                with semicolons. Defaults to ``translations``.
+`BABEL_DOMAIN`                  The catalog name without the ``.mo`` suffix.
                                 Defaults to ``messages``.
-
-                                It can also be a semi-colon (``;``) separated
-                                string of different domains for each of the
-                                translation directories, eg::
-
-                                    BABEL_TRANSLATION_DIRECTORIES=/path/to/translations;/another/path/
-                                    BABEL_DOMAIN=messages;myapp
-
 =============================== =============================================
 
-For more complex applications you might want to have multiple applications
-for different users which is where selector functions come in handy. The
-first time the babel extension needs the locale (locale code/ID) of the
-current user it will call the ``locale_selector`` function, and the first
-time the timezone is needed it will call the ``timezone_selector`` function.
-Both are passed to :class:`Babel` or :meth:`Babel.init_app`.
+To use a different domain for each directory, list the domains in the
+same order as the directories. For example, these settings select
+``messages.mo`` in the first directory and ``myapp.mo`` in the second::
 
-If either of these functions returns `None` the extension will automatically
-fall back to what's in the config.  Furthermore for efficiency that
-function is called only once and the return value then cached.  If you
-need to switch the language between a request, you can :func:`refresh` the
-cache.
+    app = Flask(__name__)
+    app.config.update(
+        BABEL_TRANSLATION_DIRECTORIES="translations;plugin/translations",
+        BABEL_DOMAIN="messages;myapp",
+    )
+    babel = Babel(app)
+
+To select a locale or timezone for each user, pass a ``locale_selector``
+or ``timezone_selector`` function to :class:`Babel` or :meth:`Babel.init_app`.
+Flask-Babel calls each selector on first use and caches the result.
+If a selector returns ``None``, Flask-Babel uses the application default.
+
+If a user changes their preferences during a request, call :func:`refresh`
+to clear the cached results. To change the locale temporarily, use
+:func:`force_locale`.
 
 The locale selector may return a Babel ``Locale`` object or a locale name.
 Locale names, here as well as in ``BABEL_DEFAULT_LOCALE`` and
@@ -107,148 +99,105 @@ The example above assumes that the current user is stored on the
 Jinja Filters
 -------------
 
-Several commonly used formatters are added as jinja template filters after
-calling `init_app().` For dates and times, these are:
+By default, :meth:`Babel.init_app` registers these filters in Jinja.
 
-- `<datetime>|datetimeformat` -> `format_datetime`
-- `<date>|dateformat` -> `format_date`
-- `<time>|timeformat` -> `format_time`
-- `<timedelta>|timedeltaformat` -> `format_timedelta`
+==================== ===========================
+Filter               Python function
+==================== ===========================
+``datetimeformat``   :func:`format_datetime`
+``dateformat``       :func:`format_date`
+``timeformat``       :func:`format_time`
+``timedeltaformat``  :func:`format_timedelta`
+``numberformat``     :func:`format_number`
+``decimalformat``    :func:`format_decimal`
+``currencyformat``   :func:`format_currency`
+``percentformat``    :func:`format_percent`
+``scientificformat`` :func:`format_scientific`
+==================== ===========================
 
-And for numbers, these are:
-
-- `<number>|numberformat` -> `format_number`
-- `<number>|decimalformat` -> `format_decimal`
-- `<number>|currencyformat` -> `format_currency`
-- `<number>|percentformat` -> `format_percent`
-- `<number>|scientificformat` -> `format_scientific`
+For example, ``{{ price|currencyformat("USD") }}`` displays a price in
+US dollars according to the current locale.
 
 Formatting Dates
 ----------------
 
-To format dates you can use the :func:`format_datetime`,
-:func:`format_date`, :func:`format_time` and :func:`format_timedelta`
-functions.  They all accept a :class:`datetime.datetime` (or
-:class:`datetime.date`, :class:`datetime.time` and
-:class:`datetime.timedelta`) object as first parameter and then optionally
-a format string.  The application should use naive datetime objects
-internally that use UTC as timezone.  On formatting it will automatically
-convert into the user's timezone in case it differs from UTC.
+By default, :func:`format_datetime` converts a datetime to the user's
+timezone. It treats naive datetimes as UTC. Use :func:`format_date` or
+:func:`format_time` to display only the date or time. :func:`format_date`
+also accepts Unix timestamps in seconds.
 
-To play with the date formatting from the console, you can use the
-:meth:`~flask.Flask.test_request_context` method:
+The following example uses a custom `Babel`_ date pattern. Uppercase
+``MM`` represents the month and lowercase ``mm`` represents minutes.
 
->>> app.test_request_context().push()
+>>> from datetime import UTC, datetime
+>>> from flask import Flask
+>>> from flask_babel import Babel, force_locale, format_datetime
+>>> app = Flask(__name__)
+>>> babel = Babel(app)
+>>> stamp = datetime(1987, 3, 5, 17, 12, tzinfo=UTC)
+>>> with app.test_request_context():
+...     print(format_datetime(stamp, "dd/MM/yyyy HH:mm"))
+...     with force_locale("de"):
+...         print(format_datetime(stamp, "EEEE, d. MMMM yyyy H:mm"))
+05/03/1987 17:12
+Donnerstag, 5. März 1987 17:12
 
-Here some examples:
+To express a duration in words, use :func:`format_timedelta`.
 
->>> from flask_babel import format_datetime
->>> from datetime import datetime
->>> format_datetime(datetime(1987, 3, 5, 17, 12))
-u'Mar 5, 1987 5:12:00 PM'
->>> format_datetime(datetime(1987, 3, 5, 17, 12), 'full')
-u'Thursday, March 5, 1987 5:12:00 PM World (GMT) Time'
->>> format_datetime(datetime(1987, 3, 5, 17, 12), 'short')
-u'3/5/87 5:12 PM'
->>> format_datetime(datetime(1987, 3, 5, 17, 12), 'dd mm yyy')
-u'05 12 1987'
->>> format_datetime(datetime(1987, 3, 5, 17, 12), 'dd mm yyyy')
-u'05 12 1987'
-
-And again with a different language:
-
->>> app.config['BABEL_DEFAULT_LOCALE'] = 'de'
->>> from flask_babel import refresh; refresh()
->>> format_datetime(datetime(1987, 3, 5, 17, 12), 'EEEE, d. MMMM yyyy H:mm')
-u'Donnerstag, 5. M\xe4rz 1987 17:12'
-
-For more format examples head over to the `babel`_ documentation.
+>>> from datetime import timedelta
+>>> from flask_babel import format_timedelta
+>>> with app.test_request_context():
+...     print(format_timedelta(timedelta(hours=2), add_direction=True))
+in 2 hours
 
 Formatting Numbers
 ------------------
 
-To format numbers you can use the :func:`format_number`,
-:func:`format_decimal`, :func:`format_currency`, :func:`format_percent` and :func:`format_scientific`
-functions.
+Use :func:`force_locale` to format a value for a different audience.
+When the block ends, Flask-Babel restores the previous locale.
 
-To play with the date formatting from the console, you can use the
-:meth:`~flask.Flask.test_request_context` method:
+>>> from flask import Flask
+>>> from flask_babel import Babel, force_locale, format_currency, format_decimal
+>>> from flask_babel import format_number, format_percent, format_scientific
+>>> app = Flask(__name__)
+>>> babel = Babel(app)
+>>> with app.test_request_context():
+...     print(format_number(1099))
+...     print(format_currency(1099.98, "USD"))
+...     print(format_percent(0.34))
+...     print(format_scientific(10000))
+...     with force_locale("de"):
+...         print(format_decimal(1099.98))
+...     print(format_decimal(1099.98))
+1,099
+$1,099.98
+34%
+1E4
+1.099,98
+1,099.98
 
->>> app.test_request_context().push()
-
-Here are some examples:
-
->>> from flask_babel import format_number
->>> format_number(1099)
-'1,099'
-
->>> from flask_babel import format_decimal
->>> format_decimal(1.2346)
-u'1.235'
-
->>> from flask_babel import format_currency
->>> format_currency(1099.98, 'USD')
-'$1,099.98'
-
->>> from flask_babel import format_percent
->>> format_percent(0.34)
-'34%'
-
->>> from flask_babel import format_scientific
->>> format_scientific(10000)
-'1E4'
-
-And again with a different language:
-
->>> app.config['BABEL_DEFAULT_LOCALE'] = 'de'
->>> from flask_babel import refresh; refresh()
-
->>> format_number(1099)
-'1.099'
-
->>> format_decimal(1.2346)
-'1,235'
-
->>> format_currency(1099.98, 'USD')
-'1.099,98\xa0$'
-
->>> format_percent(0.34)
-'34\xa0%'
-
->>> format_scientific(10000)
-'1E4'
-
-For more format examples head over to the `babel`_ documentation.
+To omit the thousands separator, pass ``group_separator=False`` to
+:func:`format_decimal`, :func:`format_currency` or :func:`format_percent`.
 
 Using Translations
 ------------------
 
-The other big part next to date formatting are translations.  For that,
-Flask uses :mod:`gettext` together with Babel.  The idea of gettext is
-that you can mark certain strings as translatable and a tool will pick all
-those up, collect them in a separate file for you to translate.  At
-runtime the original strings (which should be English) will be replaced by
-the language you selected.
-
-There are two functions responsible for translating: :func:`gettext` and
-:func:`ngettext`.  The first to translate singular strings and the second
-to translate strings that might become plural.  Here some examples::
+Use :func:`gettext` for a single message. If the form of a message depends
+on a count, use :func:`ngettext` so the translator can supply the plural
+forms for the target language::
 
     from flask_babel import gettext, ngettext
 
-    gettext(u'A simple string')
-    gettext(u'Value: %(value)s', value=42)
-    ngettext(u'%(num)s Apple', u'%(num)s Apples', number_of_apples)
+    gettext("A simple string")
+    gettext("Value: %(value)s", value=42)
+    ngettext("%(num)d apple", "%(num)d apples", number_of_apples)
 
-Additionally if you want to use constant strings somewhere in your
-application and define them outside of a request, you can use a lazy
-strings.  Lazy strings will not be evaluated until they are actually used.
-To use such a lazy string, use the :func:`lazy_gettext` function::
+For a message that you define outside a request, use :func:`lazy_gettext`.
+Flask-Babel selects the translation when you use the value as a string::
 
     from flask_babel import lazy_gettext
 
-    class MyForm(formlibrary.FormBase):
-        success_message = lazy_gettext(u'The form was successfully saved.')
+    success_message = lazy_gettext("The form was successfully saved.")
 
 .. rubric:: Lazy translations in HTML
 
@@ -273,101 +222,132 @@ For example, with the original English message, ``render_message("A & B")``
 returns ``<em>A &amp; B</em>``.  Wrapping the result of ``.format()`` instead
 would mark the inserted name as trusted HTML too.
 
-So how does Flask-Babel find the translations?  Well first you have to
-create some.  Here is how you do it:
-
 Translating Applications
 ------------------------
 
-First you need to mark all the strings you want to translate in your
-application with :func:`gettext` or :func:`ngettext`.  After that, it's
-time to create a ``.pot`` file.  A ``.pot`` file contains all the strings
-and is the template for a ``.po`` file which contains the translated
-strings.  Babel can do all that for you.
+After you mark messages for translation, use Babel's ``pybabel`` command
+to extract them from your Python files and Jinja templates. Save this
+mapping as ``babel.cfg`` in your project directory.
 
-First of all you have to create a mapping file. For typical Flask applications,
-this is what you want in there:
-
-.. sourcecode:: ini
+.. code-block:: ini
 
     [python: **.py]
     [jinja2: **/templates/**.html]
 
-Save it as ``babel.cfg`` or something similar next to your application.
-Then it's time to run the `pybabel` command that comes with Babel to
-extract your strings::
-
-    $ pybabel extract -F babel.cfg -o messages.pot .
-
-If you are using the :func:`lazy_gettext` function you should tell pybabel
-that it should also look for such function calls::
+Create a message template. The ``-k lazy_gettext`` option includes calls
+to :func:`lazy_gettext` alongside :func:`gettext` and :func:`ngettext`::
 
     $ pybabel extract -F babel.cfg -k lazy_gettext -o messages.pot .
 
-This will use the mapping from the ``babel.cfg`` file and store the
-generated template in ``messages.pot``.  Now we can create the first
-translation.  For example to translate to German use this command::
+Create a catalog for each language. For example, if you run the command
+from the application root, this creates a German catalog in the default
+translation directory::
 
     $ pybabel init -i messages.pot -d translations -l de
 
-``-d translations`` tells pybabel to store the translations in a directory
-called "translations".  This is the default folder where Flask-Babel will look
-for translations unless you changed `BABEL_TRANSLATION_DIRECTORIES` and should
-be at the root of your application.
-
-Now edit the ``translations/de/LC_MESSAGES/messages.po`` file as needed.
-Check out some gettext tutorials if you feel lost.
-
-To compile the translations for use, ``pybabel`` helps again::
+Edit ``translations/de/LC_MESSAGES/messages.po`` to add the translations.
+Compile the catalog into a ``.mo`` file for Flask-Babel::
 
     $ pybabel compile -d translations
 
-What if the strings change?  Create a new ``messages.pot`` like above and
-then let ``pybabel`` merge the changes::
+When source messages change, repeat the extraction step to update
+``messages.pot``. Then merge the changes into the existing catalogs::
 
     $ pybabel update -i messages.pot -d translations
 
-Afterwards some strings might be marked as fuzzy (where it tried to figure
-out if a translation matched a changed key).  If you have fuzzy entries,
-make sure to check them by hand and remove the fuzzy flag before
-compiling.
+Babel marks approximate matches as ``fuzzy``. Review each match and
+remove the flag once the translation is correct. Compile the catalogs
+again to include the changes.
 
 Reloading Translations
 ----------------------
 
-The compiled translations will only be loaded initially. This means you have
-to restart the server whenever you compile translations and want to see
-those changes. To automatically reload translations you can tell the reloader
-to watch the compiled ``.mo`` files::
+Flask-Babel caches compiled translations. After you compile a catalog,
+restart the server. During development, you can configure the Flask
+`reloader`_ to watch the compiled file and restart the server for you::
 
-    $ flask run --extra-files app/translations/en_GB/LC_MESSAGES/messages.mo
-    # or
-    $ export FLASK_RUN_EXTRA_FILES=app/translations/en_GB/LC_MESSAGES/messages.mo
-    $ flask run
+    $ flask run --debug --extra-files app/translations/de/LC_MESSAGES/messages.mo
 
-See `reloader`_ for more details.
+.. _upgrade-v5:
 
-Troubleshooting
----------------
+Upgrading from Flask-Babel 4
+----------------------------
 
-On Snow Leopard pybabel will most likely fail with an exception.  If this
-happens, check if this command outputs UTF-8::
+Check the :ref:`installation-requirements` before you upgrade.
 
-    $ echo $LC_CTYPE
-    UTF-8
+Timezones and daylight saving time
+``````````````````````````````````
 
-This is a OS X bug unfortunately.  To fix it, put the following lines into
-your ``~/.profile`` file::
+Flask-Babel 5 uses Python's `zoneinfo`_ module. On Windows, pip installs
+``tzdata`` automatically. On other systems without a timezone database,
+add ``tzdata`` to your application's dependencies.
 
-    export LC_CTYPE=en_US.utf-8
+For a timezone name such as ``"Europe/Vienna"``, :func:`get_timezone`
+and :attr:`Babel.default_timezone` now return a ``ZoneInfo`` object.
+If your code reads ``tz.zone``, use ``tz.key`` for these objects.
+To attach a ``ZoneInfo`` timezone to a naive local time, use
+``local_time.replace(tzinfo=tz)`` in place of ``tz.localize(local_time)``.
+To convert an aware datetime, use ``dt.astimezone(tz)``.
 
-Then restart your terminal.
+A timezone selector can still return any ``tzinfo`` object. If your
+application imports ``pytz``, declare it as a direct dependency.
+
+When clocks go back, the same local time occurs twice. With a
+``ZoneInfo`` timezone, :func:`to_utc` now interprets a naive local
+datetime as the first occurrence by default. Set ``fold=1`` to retain
+the previous behavior. For example, New York repeated the hour from
+1 to 2 a.m. on November 3, 2024.
+
+>>> from datetime import datetime
+>>> from flask import Flask
+>>> from flask_babel import Babel, to_utc
+>>> app = Flask(__name__)
+>>> babel = Babel(app, default_timezone="America/New_York")
+>>> local_time = datetime(2024, 11, 3, 1, 30)
+>>> with app.test_request_context():
+...     print(to_utc(local_time))
+...     print(to_utc(local_time.replace(fold=1)))
+2024-11-03 05:30:00
+2024-11-03 06:30:00
+
+Relative dates
+``````````````
+
+With ``add_direction=True``, :func:`format_timedelta` and the
+``timedeltaformat`` filter now describe future datetimes as “in 1 hour”
+and past datetimes as “1 hour ago”. Remove any workaround that reverses
+the direction. You can pass aware datetimes directly. Flask-Babel still
+treats naive datetimes as UTC.
+
+Application factories and translation domains
+``````````````````````````````````````````````
+
+Previously, ``Babel()`` ignored selector functions and locale, timezone,
+directory and domain defaults if you omitted the application. Now each
+application inherits those options. For example, to share a locale selector
+across applications, use the ``get_locale`` selector from the configuration
+example above::
+
+    babel = Babel(locale_selector=get_locale)
+
+    def create_app():
+        app = Flask(__name__)
+        babel.init_app(app)
+        return app
+
+To override a default for one application, pass the option to
+:meth:`Babel.init_app`. Passing ``None`` keeps the constructor default.
+Flask configuration takes precedence over both calls. Unknown constructor
+options raise ``TypeError``. If a subclass accepts extra options, handle
+them in its ``__init__`` method.
+
+Each application now has its own translation domain, even if several
+applications share a :class:`Babel` instance. The :attr:`Babel.domain_instance`
+property is read-only. To select a domain, set ``BABEL_DOMAIN`` before
+you initialize the application.
 
 API
 ---
-
-This part of the documentation documents each and every public class or
-function from Flask-Babel.
 
 Configuration
 `````````````
@@ -432,12 +412,14 @@ Gettext Functions
 Low-Level API
 `````````````
 
+.. autoclass:: Domain
+
 .. autofunction:: refresh
 
 .. autofunction:: force_locale
 
 
-.. _Flask: https://palletsprojects.com/p/flask/
-.. _babel: https://babel.pocoo.org/en/latest/
-.. _speaklater: https://pypi.python.org/pypi/speaklater
-.. _reloader: https://flask.palletsprojects.com/en/1.1.x/cli/#watch-extra-files-with-the-reloader
+.. _Flask: https://flask.palletsprojects.com/en/stable/
+.. _babel: https://babel.pocoo.org/en/stable/
+.. _zoneinfo: https://docs.python.org/3/library/zoneinfo.html
+.. _reloader: https://flask.palletsprojects.com/en/stable/cli/#watch-and-ignore-files-with-the-reloader

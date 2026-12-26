@@ -13,6 +13,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  windows:
+    uses: ./.github/workflows/windows.yml
+
   lint:
     name: Lint and docs
     runs-on: ubuntu-latest
@@ -34,6 +37,9 @@ jobs:
 
       - name: Build documentation
         run: uv run sphinx-build -W -b html docs docs/_build/html
+
+      - name: Test documentation examples
+        run: uv run sphinx-build -W -b doctest docs docs/_build/doctest
 
   test:
     name: Python ${{ matrix.python-version }}

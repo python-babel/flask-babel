@@ -476,7 +476,7 @@ def format_date(date=None, format=None, rebase=True):
     in seconds (an integer or float). If ``None`` is passed, the current
     time is assumed. Timestamps are interpreted in UTC. By default,
     rebasing happens, which causes
-    the object to be converted to the users's timezone (as returned by
+    the object to be converted to the user's timezone (as returned by
     :func:`to_user_timezone`).  This function only formats the date part
     of a :class:`~datetime.datetime` object.
 
@@ -669,23 +669,17 @@ def format_scientific(number, format=None, decimal_quantization=True) -> str:
 
 
 class Domain(object):
-    """Localization domain. By default, it will look for translations in the
-    Flask application directory and "messages" domain - all message catalogs
-    should be called ``messages.mo``.
+    """Load translations from one or more directories.
 
-    Additional domains are supported passing a list of domain names to the
-    ``domain`` argument, but note that in this case they must match a list
-    passed to ``translation_directories``, eg::
+    By default, each directory uses the ``messages`` domain. To specify
+    a different domain for each directory, pass a semicolon-separated
+    string in the same order as the directories::
 
-        Domain(
-            translation_directories=[
-                "/path/to/translations/with/messages/domain",
-                "/another/path/to/translations/with/another/domain",
-            ],
-            domains=[
-                "messages",
-                "myapp",
-            ]
+        from flask_babel import Domain
+
+        domain = Domain(
+            translation_directories=["/app/translations", "/plugin/translations"],
+            domain="messages;myapp",
         )
     """
 
@@ -755,8 +749,8 @@ class Domain(object):
 
         ::
 
-            gettext(u'Hello World!')
-            gettext(u'Hello %(name)s!', name='World')
+            gettext('Hello World!')
+            gettext('Hello %(name)s!', name='World')
         """
         t = self.get_translations()
         s = t.ugettext(string)
@@ -772,7 +766,7 @@ class Domain(object):
 
         ::
 
-            ngettext(u'%(num)d Apple', u'%(num)d Apples', num=len(apples))
+            ngettext('%(num)d Apple', '%(num)d Apples', num=len(apples))
         """
         variables.setdefault("num", num)
         t = self.get_translations()
@@ -804,11 +798,11 @@ class Domain(object):
 
         Example::
 
-            hello = lazy_gettext(u'Hello World')
+            hello = lazy_gettext('Hello World')
 
             @app.route('/')
             def index():
-                return unicode(hello)
+                return str(hello)
         """
         return LazyString(self.gettext, string, **variables)
 
@@ -819,14 +813,14 @@ class Domain(object):
         Example::
 
             apples = lazy_ngettext(
-                u'%(num)d Apple',
-                u'%(num)d Apples',
+                '%(num)d Apple',
+                '%(num)d Apples',
                 num=len(apples)
             )
 
             @app.route('/')
             def index():
-                return unicode(apples)
+                return str(apples)
         """
         return LazyString(self.ngettext, singular, plural, num, **variables)
 
