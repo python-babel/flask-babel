@@ -747,6 +747,9 @@ class Domain:
     ) -> None:
         if isinstance(translation_directories, str):
             translation_directories = [translation_directories]
+        elif isinstance(translation_directories, Iterator):
+            # Catalogs for other locales must be able to reuse these directories.
+            translation_directories = tuple(translation_directories)
         self._translation_directories = translation_directories
 
         self.domain: list[str] = domain.split(";")
