@@ -101,6 +101,24 @@ def test_timedelta_from_current_time(aware: bool):
         assert babel.format_timedelta(an_hour_ago, add_direction=True) == "1 hour ago"
 
 
+@pytest.mark.parametrize(
+    "timezone_name, expected",
+    [("UTC", "2026-01-01"), ("Pacific/Kiritimati", "2026-01-02")],
+)
+def test_current_date_in_user_timezone(
+    fixed_datetime: type[datetime], timezone_name: str, expected: str
+):
+    app = flask.Flask(__name__)
+    babel.Babel(app, default_timezone=timezone_name)
+
+    with app.test_request_context():
+        assert babel.format_date(format="yyyy-MM-dd") == expected
+        assert (
+            flask.render_template_string('{{ none|dateformat("yyyy-MM-dd") }}')
+            == expected
+        )
+
+
 def test_basics():
     app = flask.Flask(__name__)
     babel.Babel(app)

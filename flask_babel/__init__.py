@@ -523,7 +523,9 @@ def format_date(
     This function is also available in the template context as filter
     named `dateformat`.
     """
-    if isinstance(date, (int, float)):
+    if date is None and rebase:
+        date = datetime.now(UTC)
+    elif isinstance(date, (int, float)):
         date = datetime.fromtimestamp(date, UTC)
     if rebase and isinstance(date, datetime):
         date = to_user_timezone(date)
