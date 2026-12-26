@@ -8,6 +8,9 @@ permissions:
   contents: read
 
 jobs:
+  pyrefly:
+    uses: ./.github/workflows/pyrefly.yml
+
   windows:
     uses: ./.github/workflows/windows.yml
 
@@ -54,7 +57,7 @@ jobs:
 
   publish-package:
     name: Publish to PyPI
-    needs: [build, windows]
+    needs: [build, windows, pyrefly]
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -79,7 +82,7 @@ jobs:
 
   publish-documentation:
     name: Publish documentation
-    needs: [build, windows]
+    needs: [build, windows, pyrefly]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

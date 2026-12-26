@@ -13,6 +13,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  pyrefly:
+    uses: ./.github/workflows/pyrefly.yml
+
   windows:
     uses: ./.github/workflows/windows.yml
 
