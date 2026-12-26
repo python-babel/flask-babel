@@ -53,10 +53,17 @@ def get_babel(app=None) -> "BabelConfiguration":
 
 
 class Babel:
-    """Central controller class that can be used to configure how
-    Flask-Babel behaves.  Each application that wants to use Flask-Babel
-    has to create, or run :meth:`init_app` on, an instance of this class
-    after the configuration was initialized.
+    """Configure Flask-Babel for one or more applications.
+
+    After you load the Flask configuration, pass the application to
+    :class:`Babel` or call :meth:`init_app` on an existing instance.
+
+    The options that :class:`Babel` shares with :meth:`init_app` provide
+    defaults for each application.
+    ``date_formats`` and ``configure_jinja`` apply to the entire instance.
+
+    .. versionchanged:: 5.0
+        Babel retains options even when you omit ``app``.
     """
 
     default_date_formats = ImmutableDict(
@@ -80,41 +87,61 @@ class Babel:
     )
 
     def __init__(
-        self, app=None, date_formats=None, configure_jinja=True, *args, **kwargs
+        self,
+        app=None,
+        date_formats=None,
+        configure_jinja=True,
+        default_locale=None,
+        default_domain=None,
+        default_translation_directories=None,
+        default_timezone=None,
+        locale_selector=None,
+        timezone_selector=None,
     ):
-        """Creates a new Babel instance.
-
-        If an application is passed, it will be configured with the provided
-        arguments. Otherwise, :meth:`init_app` can be used to configure the
-        application later.
-        """
         self._configure_jinja = configure_jinja
         self.date_formats = date_formats
+        self._options = {
+            "default_locale": default_locale,
+            "default_domain": default_domain,
+            "default_translation_directories": default_translation_directories,
+            "default_timezone": default_timezone,
+            "locale_selector": locale_selector,
+            "timezone_selector": timezone_selector,
+        }
 
         if app is not None:
-            self.init_app(app, *args, **kwargs)
+            # Preserve defaults in subclasses that override init_app().
+            self.init_app(
+                app,
+                **{k: v for k, v in self._options.items() if v is not None},
+            )
 
     def init_app(
         self,
         app,
-        default_locale="en",
-        default_domain="messages",
-        default_translation_directories="translations",
-        default_timezone="UTC",
+        default_locale=None,
+        default_domain=None,
+        default_translation_directories=None,
+        default_timezone=None,
         locale_selector=None,
         timezone_selector=None,
     ):
-        """
-        Initializes the Babel instance for use with this specific application.
+        """Configure Babel for one application.
+
+        A value of ``None`` inherits the constructor default. Flask
+        configuration takes precedence over both calls.
 
         :param app: The application to configure
-        :param default_locale: The default locale to use for this application
-        :param default_domain: The default domain to use for this application
+        :param default_locale: The default locale to use for this application.
+                               Defaults to ``'en'``.
+        :param default_domain: The default domain to use for this application.
+                               Defaults to ``'messages'``.
         :param default_translation_directories: The default translation
                                                 directories to use for this
-                                                application
+                                                application. Defaults to
+                                                ``'translations'``.
         :param default_timezone: The default timezone to use for this
-                                 application
+                                 application. Defaults to ``'UTC'``.
         :param locale_selector: The function to use to select the locale
                                 for a request
         :param timezone_selector: The function to use to select the
@@ -122,6 +149,22 @@ class Babel:
         """
         if not hasattr(app, "extensions"):
             app.extensions = {}
+
+        def option(name, value, default=None):
+            if value is None:
+                value = self._options[name]
+            return default if value is None else value
+
+        default_locale = option("default_locale", default_locale, "en")
+        default_domain = option("default_domain", default_domain, "messages")
+        default_translation_directories = option(
+            "default_translation_directories",
+            default_translation_directories,
+            "translations",
+        )
+        default_timezone = option("default_timezone", default_timezone, "UTC")
+        locale_selector = option("locale_selector", locale_selector)
+        timezone_selector = option("timezone_selector", timezone_selector)
 
         directories = app.config.get(
             "BABEL_TRANSLATION_DIRECTORIES", default_translation_directories

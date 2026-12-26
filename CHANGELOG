@@ -23,6 +23,13 @@ v5.0.0
 - `to_utc()` resolves ambiguous local times, such as the repeated hour when
   clocks go back, using the `fold` attribute of the datetime. Previously the
   later of the two was always used.
+- `Babel()` now retains options for every application you pass to
+  `init_app()`. Unknown constructor options raise `TypeError`. Subclasses
+  that accept custom constructor options must handle them in `__init__()`.
+  (#232)
+- Fix applications that share a `Babel` instance using each other's
+  translations. `Babel.domain_instance` is now read-only, and returns the
+  domain of the current application. (#249)
 - Flask 3.0 or greater is now required.
 - Dropped support for end-of-life Python 3.8, 3.9 and 3.10. Python 3.11 or
   greater is now required.
