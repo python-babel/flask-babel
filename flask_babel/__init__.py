@@ -287,13 +287,18 @@ def get_translations() -> Union[Translations, NullTranslations]:
     return get_domain().get_translations()
 
 
-def get_locale() -> Optional[Locale]:
-    """Returns the locale that should be used for this request as
-    `babel.Locale` object.  This returns `None` if used outside a request.
+def get_locale() -> Locale:
+    """Return the current locale as a `babel.Locale` object.
+
+    :raises RuntimeError: If there is no active Flask application context.
+
+    .. versionchanged:: 5.0
+        Outside an application context, this function previously returned
+        ``None``.
     """
     ctx = _get_current_context()
     if ctx is None:
-        return None
+        raise RuntimeError("Working outside of application context.")
 
     locale = ctx.babel_locale
     if locale is None:
@@ -322,18 +327,20 @@ def _parse_locale(locale: Union[str, Locale]) -> Locale:
         return Locale.parse(locale, sep="-")
 
 
-def get_timezone() -> Optional[tzinfo]:
+def get_timezone() -> tzinfo:
     """Returns the timezone that should be used for this request as
     a :class:`zoneinfo.ZoneInfo` object.  If the timezone selector returns
     a :class:`datetime.tzinfo` object instead of a timezone name, that
-    object is returned as-is. This returns `None` outside an application context.
+    object is returned as-is.
+
+    :raises RuntimeError: If there is no active Flask application context.
 
     .. versionchanged:: 5.0
         Returns :class:`zoneinfo.ZoneInfo` objects instead of pytz timezones.
     """
     ctx = _get_current_context()
     if ctx is None:
-        return None
+        raise RuntimeError("Working outside of application context.")
 
     tz = ctx.babel_tzinfo
     if tz is None:
@@ -719,7 +726,6 @@ class Domain(object):
 
         cache = self.get_translations_cache(ctx)
         locale = get_locale()
-        assert locale is not None
         try:
             return cache[str(locale), self.domain[0]]
         except KeyError:

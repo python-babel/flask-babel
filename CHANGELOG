@@ -1,6 +1,9 @@
 v5.0.0
 ------
 
+- Outside a Flask application context, `get_locale()` and `get_timezone()`
+  raise `RuntimeError`. If you used `get_locale() is None` to detect a
+  missing context, use `not flask.has_app_context()` instead.
 - Preserve the outer `force_locale()` locale when `refresh()` runs after
   a nested `force_locale()` block.
 - Accept hyphen-separated locale names, such as `pt-BR`, from locale selectors,
