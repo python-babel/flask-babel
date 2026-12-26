@@ -2,6 +2,7 @@ import pickle
 
 import flask
 from babel.support import NullTranslations
+from markupsafe import Markup
 
 import flask_babel as babel
 from flask_babel import get_translations, gettext, lazy_gettext
@@ -154,6 +155,23 @@ def test_lazy_old_style_formatting():
 
     lazy_string = lazy_gettext("test")
     assert "Hello %s" % lazy_string == "Hello test"
+
+
+def test_lazy_translations_in_html():
+    app = flask.Flask(__name__)
+    babel.Babel(app, default_locale="de")
+    name = "<A & B>"
+    label = lazy_gettext("Hello %(name)s!", name=name)
+    message = lazy_gettext("<em>{name}</em>")
+
+    with app.test_request_context():
+        rendered = flask.render_template_string(
+            "{{ label }} {{ message }}",
+            label=str(label),
+            message=Markup(str(message)).format(name=name),
+        )
+
+    assert rendered == "Hallo &lt;A &amp; B&gt;! <em>&lt;A &amp; B&gt;</em>"
 
 
 def test_lazy_pickling():
