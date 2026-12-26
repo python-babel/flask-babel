@@ -124,6 +124,7 @@ def test_custom_formats():
         BABEL_DEFAULT_LOCALE="en_US", BABEL_DEFAULT_TIMEZONE="Pacific/Johnston"
     )
     b = babel.Babel(app)
+    assert b.date_formats is not None
     b.date_formats["datetime"] = "long"
     b.date_formats["datetime.long"] = "MMMM d, yyyy h:mm:ss a"
     d = datetime(2010, 4, 12, 13, 46)

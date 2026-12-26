@@ -10,10 +10,9 @@
 
 import os
 from dataclasses import dataclass
-from types import SimpleNamespace
 from datetime import datetime, tzinfo, UTC
 from contextlib import contextmanager
-from typing import List, Callable, Optional, Union
+from typing import List, Callable, Literal, Optional, Union
 from zoneinfo import ZoneInfo
 
 from babel.support import Translations, NullTranslations
@@ -296,7 +295,7 @@ def get_locale() -> Optional[Locale]:
     if ctx is None:
         return None
 
-    locale = getattr(ctx, "babel_locale", None)
+    locale = ctx.babel_locale
     if locale is None:
         babel = get_babel()
         if babel.locale_selector is None:
@@ -327,13 +326,16 @@ def get_timezone() -> Optional[tzinfo]:
     """Returns the timezone that should be used for this request as
     a :class:`zoneinfo.ZoneInfo` object.  If the timezone selector returns
     a :class:`datetime.tzinfo` object instead of a timezone name, that
-    object is returned as-is.  This returns `None` if used outside a request.
+    object is returned as-is. This returns `None` outside an application context.
 
     .. versionchanged:: 5.0
         Returns :class:`zoneinfo.ZoneInfo` objects instead of pytz timezones.
     """
     ctx = _get_current_context()
-    tz = getattr(ctx, "babel_tzinfo", None)
+    if ctx is None:
+        return None
+
+    tz = ctx.babel_tzinfo
     if tz is None:
         babel = get_babel()
         if babel.timezone_selector is None:
@@ -362,12 +364,9 @@ def refresh():
     return English text and a now German page.
     """
     ctx = _get_current_context()
-    for key in "babel_locale", "babel_tzinfo", "babel_translations":
-        if hasattr(ctx, key):
-            delattr(ctx, key)
-
-    if hasattr(ctx, "forced_babel_locale"):
+    if ctx is not None:
         ctx.babel_locale = ctx.forced_babel_locale
+        ctx.babel_tzinfo = None
 
 
 @contextmanager
@@ -390,29 +389,25 @@ def force_locale(locale):
         return
 
     locale = _parse_locale(locale)
-    attrs = vars(ctx)
-    keys = ("babel_translations", "babel_locale", "forced_babel_locale")
-    original = {key: attrs[key] for key in keys if key in attrs}
+    original = ctx.babel_locale, ctx.forced_babel_locale
 
     try:
         ctx.babel_locale = ctx.forced_babel_locale = locale
-        ctx.babel_translations = None
         yield
     finally:
-        for key in keys:
-            attrs.pop(key, None)
-        attrs.update(original)
+        ctx.babel_locale, ctx.forced_babel_locale = original
 
 
 def _get_format(key, format) -> Optional[str]:
     """A small helper for the datetime formatting functions.  Looks up
     format defaults for different kinds.
     """
-    babel = get_babel()
+    formats = get_babel().instance.date_formats
+    assert formats is not None
     if format is None:
-        format = babel.instance.date_formats[key]
+        format = formats[key]
     if format in ("short", "medium", "full", "long"):
-        rv = babel.instance.date_formats["%s.%s" % (key, format)]
+        rv = formats["%s.%s" % (key, format)]
         if rv is not None:
             format = rv
     return format
@@ -517,7 +512,9 @@ def format_time(time=None, format=None, rebase=True):
 
 def format_timedelta(
     datetime_or_timedelta,
-    granularity: str = "second",
+    granularity: Literal[
+        "year", "month", "week", "day", "hour", "minute", "second"
+    ] = "second",
     add_direction=False,
     threshold=0.85,
 ):
@@ -595,7 +592,7 @@ def format_currency(
     currency,
     format=None,
     currency_digits=True,
-    format_type="standard",
+    format_type: Literal["standard", "accounting", "name"] = "standard",
     decimal_quantization=True,
     group_separator=True,
 ) -> str:
@@ -722,6 +719,7 @@ class Domain(object):
 
         cache = self.get_translations_cache(ctx)
         locale = get_locale()
+        assert locale is not None
         try:
             return cache[str(locale), self.domain[0]]
         except KeyError:
@@ -732,6 +730,8 @@ class Domain(object):
                 domain = self.domain[0] if len(self.domain) == 1 else self.domain[index]
 
                 catalog = support.Translations.load(dirname, [locale], domain)
+                if not isinstance(catalog, Translations):
+                    continue
                 translations.merge(catalog)
                 # FIXME: Workaround for merge() being really, really stupid. It
                 # does not copy _info, plural(), or any other instance variables
@@ -833,12 +833,20 @@ class Domain(object):
         return LazyString(self.pgettext, context, string, **variables)
 
 
-def _get_current_context() -> Optional[SimpleNamespace]:
+@dataclass(slots=True)
+class _BabelContext:
+    babel_locale: Locale | None = None
+    forced_babel_locale: Locale | None = None
+    babel_tzinfo: tzinfo | None = None
+    babel_domain: Domain | None = None
+
+
+def _get_current_context() -> Optional[_BabelContext]:
     if not g:
         return None
 
     if not hasattr(g, "_flask_babel"):
-        g._flask_babel = SimpleNamespace()
+        g._flask_babel = _BabelContext()
 
     return g._flask_babel  # noqa
 
@@ -849,12 +857,8 @@ def get_domain() -> Domain:
         # this will use NullTranslations
         return Domain()
 
-    try:
-        return ctx.babel_domain
-    except AttributeError:
-        pass
-
-    ctx.babel_domain = get_babel().instance.domain_instance
+    if ctx.babel_domain is None:
+        ctx.babel_domain = get_babel().instance.domain_instance
     return ctx.babel_domain
 
 

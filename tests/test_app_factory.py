@@ -115,12 +115,13 @@ def test_options_are_shared_between_apps():
 
 
 def test_unknown_option():
+    options: dict[str, bool] = {"not_a_real_option": True}
     with pytest.raises(TypeError):
-        babel.Babel(not_a_real_option=True)
+        babel.Babel(**options)
 
     app = flask.Flask(__name__)
     with pytest.raises(TypeError):
-        babel.Babel().init_app(app, not_a_real_option=True)
+        babel.Babel().init_app(app, **options)
     assert "babel" not in app.extensions
 
 
@@ -136,8 +137,8 @@ def test_positional_options():
 
 def test_options_reach_overridden_init_app():
     class FrenchBabel(babel.Babel):
-        def init_app(self, app, default_locale="fr", **kwargs):
-            super().init_app(app, default_locale=default_locale, **kwargs)
+        def init_app(self, app, default_locale="fr", *args, **kwargs):
+            super().init_app(app, default_locale, *args, **kwargs)
 
     app = flask.Flask(__name__)
     FrenchBabel(app, default_locale="de")

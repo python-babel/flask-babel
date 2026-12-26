@@ -166,7 +166,9 @@ def test_multiple_apps():
         assert ("de_DE", "messages") in b1.domain_instance.get_translations_cache(ctx)
 
     with app2.test_request_context() as ctx:
-        assert "de_DE", "messages" not in b2.domain_instance.get_translations_cache(ctx)
+        assert ("de_DE", "messages") not in b2.domain_instance.get_translations_cache(
+            ctx
+        )
 
 
 def test_cache(mocker):
