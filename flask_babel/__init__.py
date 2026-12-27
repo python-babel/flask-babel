@@ -31,7 +31,9 @@ _Number = float | Decimal | str
 _Instant = date | time | float
 _NumberFormat = str | numbers.NumberPattern
 _DateFormats = MutableMapping[str, str | None]
-_TranslationsCache = MutableMapping[tuple[str, str], Translations]
+_TranslationsCache = MutableMapping[
+    tuple[str, tuple[str, ...], tuple[str, ...]], Translations
+]
 
 
 class _I18nEnvironment(Protocol):
@@ -783,12 +785,19 @@ class Domain:
 
         cache = self.get_translations_cache(ctx)
         locale = get_locale()
+        # A Domain without explicit directories resolves them from the
+        # current application, so the directories (and every domain name,
+        # not just the first) must be part of the cache key. Otherwise a
+        # Domain shared between applications serves the first application's
+        # catalogs to the others.
+        directories = tuple(self.translation_directories)
+        cache_key = (str(locale), tuple(self.domain), directories)
         try:
-            return cache[str(locale), self.domain[0]]
+            return cache[cache_key]
         except KeyError:
             translations = support.Translations()
 
-            for index, dirname in enumerate(self.translation_directories):
+            for index, dirname in enumerate(directories):
                 domain = self.domain[0] if len(self.domain) == 1 else self.domain[index]
 
                 catalog = support.Translations.load(dirname, [locale], domain)
@@ -802,7 +811,7 @@ class Domain:
                 if catalog.info() and hasattr(catalog, "plural"):
                     translations.plural = catalog.plural
 
-            cache[str(locale), self.domain[0]] = translations
+            cache[cache_key] = translations
             return translations
 
     def gettext(self, string: str, **variables: object) -> str:
