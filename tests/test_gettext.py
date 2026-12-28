@@ -164,12 +164,20 @@ def test_multiple_apps():
     with app1.test_request_context() as ctx:
         assert babel.gettext("Yes") == "Ja"
 
-        assert ("de_DE", "messages") in b1.domain_instance.get_translations_cache(ctx)
+        key = (
+            "de_DE",
+            ("messages",),
+            tuple(babel.get_babel(app1).translation_directories),
+        )
+        assert key in b1.domain_instance.get_translations_cache(ctx)
 
     with app2.test_request_context() as ctx:
-        assert ("de_DE", "messages") not in b2.domain_instance.get_translations_cache(
-            ctx
+        key = (
+            "de_DE",
+            ("messages",),
+            tuple(babel.get_babel(app2).translation_directories),
         )
+        assert key not in b2.domain_instance.get_translations_cache(ctx)
 
 
 def test_cache(mocker: MockerFixture):
@@ -179,6 +187,7 @@ def test_cache(mocker: MockerFixture):
 
     app = flask.Flask(__name__)
     b = babel.Babel(app, default_locale="de_DE", locale_selector=lambda: the_locale)
+    directories = tuple(babel.get_babel(app).translation_directories)
 
     # first request, should load en_US
     the_locale = "en_US"
@@ -190,7 +199,7 @@ def test_cache(mocker: MockerFixture):
     # second request, should use en_US from cache
     with app.test_request_context() as ctx:
         assert set(b.domain_instance.get_translations_cache(ctx)) == {
-            ("en_US", "messages")
+            ("en_US", ("messages",), directories)
         }
         assert babel.gettext("Yes") == "Yes"
     assert load_mock.call_count == 1
@@ -199,7 +208,7 @@ def test_cache(mocker: MockerFixture):
     the_locale = "de_DE"
     with app.test_request_context() as ctx:
         assert set(b.domain_instance.get_translations_cache(ctx)) == {
-            ("en_US", "messages")
+            ("en_US", ("messages",), directories)
         }
         assert babel.gettext("Yes") == "Ja"
     assert load_mock.call_count == 2
@@ -208,8 +217,8 @@ def test_cache(mocker: MockerFixture):
     the_locale = "en_US"
     with app.test_request_context() as ctx:
         assert set(b.domain_instance.get_translations_cache(ctx)) == {
-            ("en_US", "messages"),
-            ("de_DE", "messages"),
+            ("en_US", ("messages",), directories),
+            ("de_DE", ("messages",), directories),
         }
         assert babel.gettext("Yes") == "Yes"
     assert load_mock.call_count == 2
@@ -217,8 +226,8 @@ def test_cache(mocker: MockerFixture):
     the_locale = "de_DE"
     with app.test_request_context() as ctx:
         assert set(b.domain_instance.get_translations_cache(ctx)) == {
-            ("en_US", "messages"),
-            ("de_DE", "messages"),
+            ("en_US", ("messages",), directories),
+            ("de_DE", ("messages",), directories),
         }
         assert babel.gettext("Yes") == "Ja"
     assert load_mock.call_count == 2

@@ -83,3 +83,27 @@ def test_reinitializing_app_does_not_reuse_previous_domain():
         assert babel.get_domain() is custom
     with app.app_context():
         assert babel.get_domain() is extension.domain_instance
+
+
+def test_shared_custom_domain_keeps_application_catalogs_separate(tmp_path: Path):
+    apps: list[flask.Flask] = []
+    for index in range(2):
+        directory = tmp_path / str(index) / "de" / "LC_MESSAGES"
+        directory.mkdir(parents=True)
+        catalog = Catalog(locale="de")
+        catalog.add("Hello", f"App {index}")
+        with (directory / "messages.mo").open("wb") as output:
+            write_mo(output, catalog)
+        app = flask.Flask(__name__)
+        babel.Babel(
+            app,
+            default_locale="de",
+            default_translation_directories=str(tmp_path / str(index)),
+        )
+        apps.append(app)
+
+    domain = babel.Domain()
+    for index in (0, 1, 0, 1):
+        with apps[index].test_request_context():
+            domain.as_default()
+            assert babel.gettext("Hello") == f"App {index}"
