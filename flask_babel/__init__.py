@@ -730,6 +730,10 @@ def format_scientific(
 class Domain:
     """Load translations from one or more directories.
 
+    Pass a semicolon-separated string or an iterable of paths to
+    ``translation_directories``. If you omit it or pass ``None``, the
+    domain uses the current application's directories.
+
     By default, each directory uses the ``messages`` domain. To specify
     a different domain for each directory, pass a semicolon-separated
     string in the same order as the directories::
@@ -737,9 +741,14 @@ class Domain:
         from flask_babel import Domain
 
         domain = Domain(
-            translation_directories=["/app/translations", "/plugin/translations"],
+            translation_directories="/app/translations;/plugin/translations",
             domain="messages;myapp",
         )
+
+    .. versionchanged:: 5.1
+        The constructor splits strings at semicolons and copies other
+        iterables into a list. For a path that contains a literal semicolon,
+        pass the path as an element of a list.
     """
 
     def __init__(
@@ -748,10 +757,9 @@ class Domain:
         domain: str = "messages",
     ) -> None:
         if isinstance(translation_directories, str):
-            translation_directories = [translation_directories]
-        elif isinstance(translation_directories, Iterator):
-            # Catalogs for other locales must be able to reuse these directories.
-            translation_directories = tuple(translation_directories)
+            translation_directories = translation_directories.split(";")
+        elif translation_directories is not None:
+            translation_directories = list(translation_directories)
         self._translation_directories = translation_directories
 
         self.domain: list[str] = domain.split(";")

@@ -49,6 +49,16 @@ def test_multiple_directories():
         assert gettext("Hello %(name)s!", name="Peter") == "Hallo Peter!"
 
 
+def test_domain_directory_strings_and_lists():
+    domain = babel.Domain(translation_directories="translations;plugin")
+    assert domain.translation_directories == ["translations", "plugin"]
+
+    paths = ["translations;plugin"]
+    domain = babel.Domain(translation_directories=paths)
+    paths.clear()
+    assert domain.translation_directories == ["translations;plugin"]
+
+
 def test_directory_iterator_can_load_more_than_one_locale():
     app = flask.Flask(__name__)
     babel.Babel(app, default_locale="de")
