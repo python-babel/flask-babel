@@ -31,7 +31,9 @@ _Number = float | Decimal | str
 _Instant = date | time | float
 _NumberFormat = str | numbers.NumberPattern
 _DateFormats = MutableMapping[str, str | None]
-_TranslationsCache = MutableMapping[tuple[str, str], Translations]
+_TranslationsCache = MutableMapping[
+    tuple[str, tuple[str, ...], tuple[str, ...]], Translations
+]
 
 
 class _I18nEnvironment(Protocol):
@@ -523,7 +525,9 @@ def format_date(
     This function is also available in the template context as filter
     named `dateformat`.
     """
-    if isinstance(date, (int, float)):
+    if date is None and rebase:
+        date = datetime.now(UTC)
+    elif isinstance(date, (int, float)):
         date = datetime.fromtimestamp(date, UTC)
     if rebase and isinstance(date, datetime):
         date = to_user_timezone(date)
@@ -728,6 +732,10 @@ def format_scientific(
 class Domain:
     """Load translations from one or more directories.
 
+    Pass a semicolon-separated string or an iterable of paths to
+    ``translation_directories``. If you omit it or pass ``None``, the
+    domain uses the current application's directories.
+
     By default, each directory uses the ``messages`` domain. To specify
     a different domain for each directory, pass a semicolon-separated
     string in the same order as the directories::
@@ -735,9 +743,14 @@ class Domain:
         from flask_babel import Domain
 
         domain = Domain(
-            translation_directories=["/app/translations", "/plugin/translations"],
+            translation_directories="/app/translations;/plugin/translations",
             domain="messages;myapp",
         )
+
+    .. versionchanged:: 5.1
+        The constructor splits strings at semicolons and copies other
+        iterables into a list. For a path that contains a literal semicolon,
+        pass the path as an element of a list.
     """
 
     def __init__(
@@ -746,7 +759,9 @@ class Domain:
         domain: str = "messages",
     ) -> None:
         if isinstance(translation_directories, str):
-            translation_directories = [translation_directories]
+            translation_directories = translation_directories.split(";")
+        elif translation_directories is not None:
+            translation_directories = list(translation_directories)
         self._translation_directories = translation_directories
 
         self.domain: list[str] = domain.split(";")
@@ -783,12 +798,14 @@ class Domain:
 
         cache = self.get_translations_cache(ctx)
         locale = get_locale()
+        directories = tuple(self.translation_directories)
+        cache_key = (str(locale), tuple(self.domain), directories)
         try:
-            return cache[str(locale), self.domain[0]]
+            return cache[cache_key]
         except KeyError:
             translations = support.Translations()
 
-            for index, dirname in enumerate(self.translation_directories):
+            for index, dirname in enumerate(directories):
                 domain = self.domain[0] if len(self.domain) == 1 else self.domain[index]
 
                 catalog = support.Translations.load(dirname, [locale], domain)
@@ -802,7 +819,7 @@ class Domain:
                 if catalog.info() and hasattr(catalog, "plural"):
                     translations.plural = catalog.plural
 
-            cache[str(locale), self.domain[0]] = translations
+            cache[cache_key] = translations
             return translations
 
     def gettext(self, string: str, **variables: object) -> str:

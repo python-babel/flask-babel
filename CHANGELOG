@@ -1,3 +1,16 @@
+v5.1.0
+------
+
+- `Domain` now splits `translation_directories` strings at semicolons, just
+  like `BABEL_TRANSLATION_DIRECTORIES`. For a path that contains a literal
+  semicolon, pass it in a list.
+- `Domain` copies directory iterables into a list at construction. This lets
+  all locales reuse the same iterator's paths. Later changes to the original
+  list no longer affect the domain. (#256)
+- By default, `format_date()` and the `dateformat` filter now use the user's
+  timezone to determine today's date. Previously, they used the server's
+  timezone. `rebase=False` still uses the server's timezone. (#257)
+
 v5.0.0
 ------
 
