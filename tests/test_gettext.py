@@ -278,3 +278,17 @@ def test_plurals_different_domains():
     with app.test_request_context(environ_overrides={"LANG": "ja"}):
         assert ngettext("%(num)s Apple", "%(num)s Apples", 1) == "リンゴ 1 個"
         assert ngettext("%(num)s Apple", "%(num)s Apples", 2) == "リンゴ 2 個"
+
+
+def test_domain_lazy_npgettext():
+    app = flask.Flask(__name__)
+    babel.Babel(app, default_locale="de_DE")
+    domain = babel.Domain(domain="test")
+    # Created outside a request context, like the other lazy variants;
+    # the custom domain has no catalog entry, so the source plural
+    # form is used with the context stripped.
+    apples = domain.lazy_npgettext("fruit", "%(num)s Apple", "%(num)s Apples", 2)
+    with app.test_request_context():
+        assert str(apples) == "2 Apples"
+        one = domain.lazy_npgettext("fruit", "%(num)s Apple", "%(num)s Apples", 1)
+        assert str(one) == "1 Apple"

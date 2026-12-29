@@ -919,6 +919,30 @@ class Domain:
         """
         return LazyString(self.pgettext, context, string, **variables)
 
+    def lazy_npgettext(
+        self,
+        context: str,
+        singular: str,
+        plural: str,
+        num: int,
+        **variables: object,
+    ) -> LazyString:
+        """Like :func:`npgettext` but the string returned is lazy which means
+        it will be translated when it is used as an actual string.
+
+        Example::
+
+            apples = lazy_npgettext('fruit', '%(num)d Apple', '%(num)d Apples',
+                                    num=len(apples))
+
+            @app.route('/')
+            def index():
+                return str(apples)
+        """
+        return LazyString(
+            self.npgettext, context, singular, plural, num, **variables
+        )
+
 
 @dataclass(slots=True)
 class _BabelContext:
