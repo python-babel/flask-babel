@@ -148,3 +148,20 @@ def test_to_utc_with_localizing_timezone():
         assert babel.to_utc(datetime(2010, 7, 12, 15, 46)) == datetime(
             2010, 7, 12, 13, 46
         )
+
+
+class OffsetlessTimezone(tzinfo):
+    def utcoffset(self, dt: datetime | None) -> None:
+        return None
+
+
+@pytest.mark.parametrize("zone", ["Asia/Tokyo", "America/Los_Angeles"])
+def test_datetime_without_utc_offset_is_naive(zone: str):
+    app = flask.Flask(__name__)
+    babel.Babel(app, default_timezone=zone)
+    naive = datetime(2024, 1, 1, 1, 30)
+    offsetless = naive.replace(tzinfo=OffsetlessTimezone())
+
+    with app.test_request_context():
+        assert babel.to_utc(offsetless) == babel.to_utc(naive)
+        assert babel.to_user_timezone(offsetless) == babel.to_user_timezone(naive)

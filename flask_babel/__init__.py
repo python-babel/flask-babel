@@ -457,7 +457,7 @@ def to_user_timezone(datetime: datetime) -> datetime:
     to convert a :class:`datetime.datetime` object at any time to the user's
     timezone (as returned by :func:`get_timezone`) this function can be used.
     """
-    if datetime.tzinfo is None:
+    if datetime.utcoffset() is None:
         datetime = datetime.replace(tzinfo=UTC)
     return datetime.astimezone(get_timezone())
 
@@ -466,8 +466,8 @@ def to_utc(datetime: datetime) -> datetime:
     """Convert a datetime object to UTC and drop tzinfo.  This is the
     opposite operation to :func:`to_user_timezone`.
     """
-    if datetime.tzinfo is None:
-        datetime = _localize(get_timezone(), datetime)
+    if datetime.utcoffset() is None:
+        datetime = _localize(get_timezone(), datetime.replace(tzinfo=None))
     return datetime.astimezone(UTC).replace(tzinfo=None)
 
 
