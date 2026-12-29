@@ -96,6 +96,34 @@ Example selector functions::
 The example above assumes that the current user is stored on the
 :data:`flask.g` object.
 
+Choosing a catalog per request
+------------------------------
+
+Two blueprints can use different translations for the same message and
+locale. Create a :class:`Domain` for each directory and call
+:meth:`Domain.as_default` before translating messages in the request.
+After initializing Flask-Babel with ``babel = Babel(app)``, register a
+``before_request`` handler::
+
+    import os
+    from flask import request
+    from flask_babel import Domain
+
+    catalogs = {
+        name: Domain([os.path.join(app.root_path, "translations", name)])
+        for name in ("retail", "wholesale")
+    }
+
+    @app.before_request
+    def select_catalog():
+        catalog = catalogs.get(request.blueprint, babel.domain_instance)
+        catalog.as_default()
+
+The ``retail`` blueprint now looks for English translations in
+``translations/retail/en/LC_MESSAGES/messages.mo``. Requests outside
+these two blueprints use the application's configured default domain,
+:attr:`Babel.domain_instance`.
+
 Jinja Filters
 -------------
 
@@ -413,6 +441,7 @@ Low-Level API
 `````````````
 
 .. autoclass:: Domain
+   :members: as_default
 
 .. autofunction:: refresh
 
