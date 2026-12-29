@@ -102,7 +102,8 @@ Choosing a catalog per request
 Two blueprints can use different translations for the same message and
 locale. Create a :class:`Domain` for each directory and call
 :meth:`Domain.as_default` before translating messages in the request.
-For example, after initializing Flask-Babel on ``app``::
+After initializing Flask-Babel with ``babel = Babel(app)``, register a
+``before_request`` handler::
 
     import os
     from flask import request
@@ -115,13 +116,13 @@ For example, after initializing Flask-Babel on ``app``::
 
     @app.before_request
     def select_catalog():
-        catalog = catalogs.get(request.blueprint)
-        if catalog is not None:
-            catalog.as_default()
+        catalog = catalogs.get(request.blueprint, babel.domain_instance)
+        catalog.as_default()
 
 The ``retail`` blueprint now looks for English translations in
 ``translations/retail/en/LC_MESSAGES/messages.mo``. Requests outside
-these two blueprints still use the application's default domain.
+these two blueprints use the application's configured default domain,
+:attr:`Babel.domain_instance`.
 
 Jinja Filters
 -------------
@@ -440,6 +441,7 @@ Low-Level API
 `````````````
 
 .. autoclass:: Domain
+   :members: as_default
 
 .. autofunction:: refresh
 
