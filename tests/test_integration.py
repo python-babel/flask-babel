@@ -2,6 +2,9 @@ import pickle
 from pathlib import Path
 
 import flask
+import pytest
+from babel import localedata
+from babel.messages import Catalog, mofile
 from babel.support import NullTranslations
 from markupsafe import Markup
 
@@ -70,6 +73,47 @@ def test_directory_iterator_can_load_more_than_one_locale():
         assert gettext("Hello %(name)s!", name="Peter") == "Hallo Peter!"
         with babel.force_locale("ja"):
             assert gettext("Hello %(name)s!", name="Peter") == "こんにちは Peter!"
+
+
+@pytest.mark.parametrize(
+    ("locale", "catalogs", "expected"),
+    [
+        ("zh_TW", ["zh_TW"], "zh_TW"),
+        ("zh-CN", ["zh_CN"], "zh_CN"),
+        ("zh_Hant_TW", ["zh_TW"], "zh_TW"),
+        ("zh_TW", ["zh", "zh_TW"], "zh_TW"),
+        ("zh_TW", ["zh", "zh_TW", "zh_Hant_TW"], "zh_Hant_TW"),
+        ("zh_TW", ["zh"], "zh"),
+        ("sr_Latn_RS", ["sr_RS"], "Hello"),
+        pytest.param(
+            "az_Arab_TR",
+            ["az"],
+            "az",
+            marks=pytest.mark.skipif(
+                not localedata.exists("az_Arab_TR"),
+                reason="This Babel version has no data for the locale",
+            ),
+        ),
+    ],
+)
+def test_catalog_name_without_script(
+    tmp_path: Path, locale: str, catalogs: list[str], expected: str
+):
+    for name in catalogs:
+        catalog = Catalog(locale=name)
+        catalog.add("Hello", name)
+        path = tmp_path / name / "LC_MESSAGES" / "messages.mo"
+        path.parent.mkdir(parents=True)
+        with path.open("wb") as file:
+            mofile.write_mo(file, catalog)
+
+    app = flask.Flask(__name__)
+    babel.Babel(
+        app, default_locale=locale, default_translation_directories=str(tmp_path)
+    )
+
+    with app.test_request_context():
+        assert gettext("Hello") == expected
 
 
 def test_multiple_directories_multiple_domains():
