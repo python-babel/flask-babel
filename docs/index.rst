@@ -118,6 +118,10 @@ Filter               Python function
 For example, ``{{ price|currencyformat("USD") }}`` displays a price in
 US dollars according to the current locale.
 
+The filters use the locale and timezone at render time, even for literal
+values in cached templates. If you use ``Environment.call_filter()`` directly,
+pass the Jinja context or call the corresponding Python function instead.
+
 Formatting Dates
 ----------------
 

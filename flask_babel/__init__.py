@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 from babel import Locale, dates, numbers, support
 from babel.support import NullTranslations, Translations
 from flask import Flask, current_app, g
+from jinja2 import pass_context
 from werkzeug.datastructures import ImmutableDict
 from werkzeug.utils import cached_property
 
@@ -34,6 +35,15 @@ _DateFormats = MutableMapping[str, str | None]
 _TranslationsCache = MutableMapping[
     tuple[str, tuple[str, ...], tuple[str, ...]], Translations
 ]
+
+
+def _context_filter(formatter: Callable[..., str]) -> Callable[..., str]:
+    # Jinja can otherwise fold literal inputs using the first request's locale.
+    @pass_context
+    def render(_context: object, *args: object, **kwargs: object) -> str:
+        return formatter(*args, **kwargs)
+
+    return render
 
 
 class _I18nEnvironment(Protocol):
@@ -225,15 +235,15 @@ class Babel:
         if self._configure_jinja:
             env = cast(_I18nEnvironment, app.jinja_env)
             env.filters.update(
-                datetimeformat=format_datetime,
-                dateformat=format_date,
-                timeformat=format_time,
-                timedeltaformat=format_timedelta,
-                numberformat=format_number,
-                decimalformat=format_decimal,
-                currencyformat=format_currency,
-                percentformat=format_percent,
-                scientificformat=format_scientific,
+                datetimeformat=_context_filter(format_datetime),
+                dateformat=_context_filter(format_date),
+                timeformat=_context_filter(format_time),
+                timedeltaformat=_context_filter(format_timedelta),
+                numberformat=_context_filter(format_number),
+                decimalformat=_context_filter(format_decimal),
+                currencyformat=_context_filter(format_currency),
+                percentformat=_context_filter(format_percent),
+                scientificformat=_context_filter(format_scientific),
             )
             app.jinja_env.add_extension("jinja2.ext.i18n")
             env.install_gettext_callables(

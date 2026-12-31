@@ -18,6 +18,20 @@ def test_no_request_context():
         assert isinstance(get_translations(), NullTranslations)
 
 
+def test_literal_filters_use_current_request():
+    app = flask.Flask(__name__)
+    babel.Babel(app, timezone_selector=lambda: flask.request.args.get("tz"))
+
+    with app.test_request_context(), babel.force_locale("de"):
+        template = app.jinja_env.from_string(
+            '{{ 1234.5|decimalformat }} {{ 0|dateformat("yyyy-MM-dd") }}'
+        )
+        assert template.render() == "1.234,5 1970-01-01"
+
+    with app.test_request_context("/?tz=America/Los_Angeles"):
+        assert template.render() == "1,234.5 1969-12-31"
+
+
 def test_multiple_directories():
     """
     Ensure we can load translations from multiple directories.
