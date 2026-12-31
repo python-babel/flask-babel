@@ -64,7 +64,9 @@ If a selector returns ``None``, Flask-Babel uses the application default.
 
 If a user changes their preferences during a request, call :func:`refresh`
 to clear the cached results. To change the locale temporarily, use
-:func:`force_locale`.
+:func:`force_locale`. Calling :func:`refresh` inside a :func:`force_locale`
+block leaves the temporary locale in effect. The next locale lookup after
+the outermost block exits runs the selector again.
 
 The locale selector may return a Babel ``Locale`` object or a locale name.
 Locale names, here as well as in ``BABEL_DEFAULT_LOCALE`` and

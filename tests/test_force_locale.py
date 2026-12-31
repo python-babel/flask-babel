@@ -72,6 +72,26 @@ def test_refresh_during_force_locale():
         assert str(babel.get_locale()) == "en_US"
 
 
+@pytest.mark.parametrize("refresh", [False, True])
+def test_refresh_invalidates_cached_selection_inside_force_locale(refresh: bool):
+    app = flask.Flask(__name__)
+    selected = "en"
+    babel.Babel(app, locale_selector=lambda: selected)
+
+    with app.test_request_context():
+        assert str(babel.get_locale()) == "en"
+        with babel.force_locale("fr"):
+            with babel.force_locale("ja"):
+                selected = "de"
+                if refresh:
+                    babel.refresh()
+                assert str(babel.get_locale()) == "ja"
+            assert str(babel.get_locale()) == "fr"
+
+        assert str(babel.get_locale()) == ("de" if refresh else "en")
+        assert babel.gettext("Yes") == ("Ja" if refresh else "Yes")
+
+
 def test_refresh_after_nested_force_locale():
     app = flask.Flask(__name__)
     babel.Babel(app, default_locale="en")
