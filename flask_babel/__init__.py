@@ -18,6 +18,7 @@ from typing import Any, Literal, Protocol, cast
 from zoneinfo import ZoneInfo
 
 from babel import Locale, dates, numbers, support
+from babel.core import UnknownLocaleError, get_locale_identifier
 from babel.support import NullTranslations, Translations
 from flask import Flask, current_app, g
 from werkzeug.datastructures import ImmutableDict
@@ -356,6 +357,32 @@ def _parse_locale(locale: str | Locale) -> Locale:
         return Locale.parse(locale)
     except ValueError:
         return Locale.parse(locale, sep="-")
+
+
+def _catalog_names(locale: Locale, dirname: str, domain: str) -> list[str]:
+    """Return the locale names to look for in a translation directory.
+
+    Babel adds the script to some locales, so ``zh_TW`` becomes
+    ``zh_Hant_TW``. The catalog may still use the shorter name. That name
+    takes precedence over the language alone (``zh``), but not over a catalog
+    with the full name.
+    """
+    name = str(locale)
+    if not locale.script or not locale.territory:
+        return [name]
+
+    short_name = get_locale_identifier(
+        (locale.language, locale.territory, None, locale.variant, locale.modifier)
+    )
+    try:
+        if Locale.parse(short_name) != locale:
+            return [name]
+    except UnknownLocaleError:
+        return [name]
+
+    if os.path.isfile(os.path.join(dirname, name, "LC_MESSAGES", f"{domain}.mo")):
+        return [name, short_name]
+    return [short_name, name]
 
 
 def get_timezone() -> tzinfo:
@@ -808,7 +835,8 @@ class Domain:
             for index, dirname in enumerate(directories):
                 domain = self.domain[0] if len(self.domain) == 1 else self.domain[index]
 
-                catalog = support.Translations.load(dirname, [locale], domain)
+                names = _catalog_names(locale, dirname, domain)
+                catalog = support.Translations.load(dirname, names, domain)
                 if not isinstance(catalog, Translations):
                     continue
                 translations.merge(catalog)
