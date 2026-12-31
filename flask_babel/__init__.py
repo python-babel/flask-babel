@@ -331,6 +331,9 @@ def get_locale() -> Locale:
     if ctx is None:
         raise RuntimeError("Working outside of application context.")
 
+    if ctx.forced_babel_locale is not None:
+        return ctx.forced_babel_locale
+
     locale = ctx.babel_locale
     if locale is None:
         babel = get_babel()
@@ -403,7 +406,7 @@ def refresh() -> None:
     """
     ctx = _get_current_context()
     if ctx is not None:
-        ctx.babel_locale = ctx.forced_babel_locale
+        ctx.babel_locale = None
         ctx.babel_tzinfo = None
 
 
@@ -426,14 +429,12 @@ def force_locale(locale: str | Locale) -> Generator[None, None, None]:
         yield
         return
 
-    locale = _parse_locale(locale)
-    original = ctx.babel_locale, ctx.forced_babel_locale
-
+    original = ctx.forced_babel_locale
+    ctx.forced_babel_locale = _parse_locale(locale)
     try:
-        ctx.babel_locale = ctx.forced_babel_locale = locale
         yield
     finally:
-        ctx.babel_locale, ctx.forced_babel_locale = original
+        ctx.forced_babel_locale = original
 
 
 def _get_format(key: str, format: str | None) -> str | None:
